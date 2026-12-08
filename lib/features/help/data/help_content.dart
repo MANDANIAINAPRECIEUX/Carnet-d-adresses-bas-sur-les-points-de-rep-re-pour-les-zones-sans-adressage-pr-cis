@@ -414,16 +414,21 @@ const List<HelpArticle> helpArticles = [
     resume:
         'La photo est facultative. Elle aide à reconnaître le lieu depuis la route.',
     etapes: [
-      'Dans le formulaire, appuyez sur le cadre « Appuyer pour ajouter une photo ».',
-      'Choisissez une image dans la galerie du téléphone.',
+      'Dans le formulaire, appuyez sur « Ajouter une photo ».',
+      'Choisissez « Prendre une photo » (l\'application demande alors l\'autorisation) ou « Choisir dans la galerie ».',
       'L\'aperçu s\'affiche dans le cadre.',
-      'Pour la retirer, appuyez sur « Supprimer la photo », puis enregistrez.',
+      'Pour la retirer, appuyez sur « Changer la photo » puis « Supprimer la photo », puis enregistrez.',
     ],
     astuces: [
       'La photo est facultative mais aide à reconnaître le lieu.',
       'Une photo nette de l\'entrée ou du portail est souvent plus utile qu\'une photo de loin.',
+      'Si l\'appareil photo ne s\'ouvre pas, vous pouvez toujours choisir une image dans la galerie.',
     ],
-    articlesLies: ['creer-adresse', 'photo-ne-senvoie-pas'],
+    articlesLies: [
+      'creer-adresse',
+      'photo-ne-senvoie-pas',
+      'photo-appareil-photo',
+    ],
   ),
   HelpArticle(
     id: 'modifier-adresse',
@@ -619,17 +624,19 @@ const List<HelpArticle> helpArticles = [
     etapes: [
       'Ouvrez la fiche d\'une adresse dont vous êtes propriétaire.',
       'Dans la section « Repères », appuyez sur l\'icône + « Ajouter un repère ».',
-      'Ajoutez une photo si vous le souhaitez.',
+      'Ajoutez une photo si vous le souhaitez : « Prendre une photo » ou « Choisir dans la galerie ».',
       'Saisissez le « Nom » (obligatoire) et une « Description ».',
       'Appuyez sur « Enregistrer ».',
     ],
     astuces: [
       'Vous pouvez aussi ajouter un repère juste après la création de l\'adresse, sur l\'écran « Finaliser ».',
+      'Si l\'appareil photo ne s\'ouvre pas, utilisez la galerie en attendant.',
     ],
     articlesLies: [
       'quest-ce-repere',
       'bien-choisir-repere',
       'modifier-supprimer-repere',
+      'photo-appareil-photo',
     ],
   ),
   HelpArticle(
@@ -1809,6 +1816,43 @@ const List<HelpArticle> helpArticles = [
     ],
   ),
   HelpArticle(
+    id: 'photo-appareil-photo',
+    categorie: HelpCategory.depannage,
+    titre: 'La photo ne s\'ajoute pas / l\'appareil photo ne s\'ouvre pas',
+    motsCles: [
+      'photo',
+      'appareil photo',
+      'appareil',
+      'caméra',
+      'camera',
+      'ne s\'ouvre pas',
+      'ne s\'ajoute pas',
+      'autorisation',
+      'permission',
+      'réglages',
+      'reglages',
+      'galerie',
+    ],
+    resume:
+        'L\'appareil photo a besoin de votre autorisation. La galerie reste toujours disponible en alternative.',
+    etapes: [
+      'Quand vous choisissez « Prendre une photo », l\'application explique pourquoi elle a besoin de l\'appareil photo, puis le téléphone affiche sa demande d\'autorisation.',
+      'Si la demande n\'apparaît plus, ouvrez les réglages du téléphone : sur Android, Réglages > Applications > Carnet d\'adresses > Autorisations > Appareil photo ; sur iPhone, Réglages > Carnet d\'adresses > Appareil photo. Choisissez « Autoriser ». Le nom peut apparaître comme « carnet_adresses_repere ».',
+      'Revenez dans l\'application et appuyez de nouveau sur « Ajouter une photo ».',
+      'En attendant, choisissez « Choisir dans la galerie » : aucune autorisation supplémentaire n\'est nécessaire.',
+      'Si l\'appareil n\'a pas de caméra, utilisez la galerie.',
+    ],
+    astuces: [
+      'La photo est facultative : vous pouvez enregistrer l\'adresse ou le repère sans photo.',
+      'Vous pouvez retirer une photo depuis « Changer la photo » > « Supprimer la photo ».',
+    ],
+    articlesLies: [
+      'photo-adresse',
+      'ajouter-repere',
+      'photo-ne-senvoie-pas',
+    ],
+  ),
+  HelpArticle(
     id: 'photo-ne-senvoie-pas',
     categorie: HelpCategory.depannage,
     titre: 'La photo ne s\'envoie pas',
@@ -1840,6 +1884,7 @@ const List<HelpArticle> helpArticles = [
     articlesLies: [
       'photo-adresse',
       'ajouter-repere',
+      'photo-appareil-photo',
       'captures-desactivees',
       'contact-support',
     ],

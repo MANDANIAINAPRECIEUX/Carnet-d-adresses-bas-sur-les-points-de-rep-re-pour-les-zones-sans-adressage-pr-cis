@@ -1,6 +1,6 @@
 # Inventaire fonctionnel vérifié — `carnet_adresses_repere`
 
-> Audit réalisé par lecture du code source (lecture seule). Date de vérification : 2026-11-12. Environnement analysé : `/home/mampy/Modeles/carnet_adresses_repere`.
+> Audit réalisé par lecture du code source. Date de vérification : 2026-12-08. Environnement analysé : `/home/mampy/Modeles/carnet_adresses_repere`.
 > Chaque fonctionnalité ci-dessous est prouvée par au moins une référence `fichier:ligne`. Les éléments non prouvables par le dépôt sont en annexe (§10).
 
 ## 1. Résumé
@@ -9,7 +9,7 @@
 - **Backend** : Supabase (URL/clé anon en dur dans `lib/core/supabase_client.dart:36-48`), tables/RPC/bucket utilisés côté app : `addresses`, `landmarks`, `route_steps`, `favorites`, `profiles`, `photos`, `address_permissions`, `share_links`, `share_link_redemptions`, `share_link_uses`, RPC `create_share_link`, `revoke_share_link`, `redeem_share_link`, `get_my_shared_addresses` (preuves `grep` et migrations).
 - **Fonctionnalités inventoriées** : **53** — ✅ Complète : 34, 🟡 Partielle : 11, 🔸 Affichage seul/stub : 1, ⚫ Code mort : 2, ❓ Non déterminé : 5.
 - **Points forts (prouvés)** : auth e-mail/Google + reset par code/lien, CRUD adresses/repères/étapes, carte plan/satellite, calcul d’itinéraire OSRM et guidage GPS animé, partage par lien avec limites/durée/révocation/compteur et écran destinataire, aide riche avec recherche locale, thèmes persistants (`lib/core/router.dart:156-301`, `lib/features/navigation/navigation_screen.dart:73-148`, `lib/features/address_detail/widgets/share_link_sheet.dart:110-207`, `lib/features/help/data/help_search.dart:18-259`).
-- **Principaux manques/écarts** : 2 erreurs d’analyse et 10 tests en échec, clé Supabase anon et URL hardcodées, App Links/`assetlinks.json` non présents dans le dépôt, iOS sans deep links/universal links déclarés, recherche « Partagées avec moi » et favoris partagés dépendants de tables/RLS non définies dans les migrations fournies, notification propriétaire incomplète côté client, pas de suppression de compte/hors-ligne/itinéraire non voiture (`flutter analyze`, `flutter test`, `lib/core/supabase_client.dart:38-39`, `lib/features/search/search_screen.dart:95-104`, `lib/core/share_notifications.dart:151-189`).
+- **Principaux manques/écarts** : 22 issues d’analyse sans erreur (1 warning, 21 infos) et 10 tests en échec, clé Supabase anon et URL hardcodées, App Links/`assetlinks.json` non présents dans le dépôt, iOS sans deep links/universal links déclarés, recherche « Partagées avec moi » et favoris partagés dépendants de tables/RLS non définies dans les migrations fournies, notification propriétaire incomplète côté client, pas de suppression de compte/hors-ligne/itinéraire non voiture (`flutter analyze`, `flutter test`, `lib/core/supabase_client.dart:38-39`, `lib/features/search/search_screen.dart:95-104`, `lib/core/share_notifications.dart:151-189`).
 
 ## 2. Tableau récapitulatif
 
@@ -192,8 +192,8 @@
 - Où l'utiliser : `/` menu → « Ajouter une adresse » → `/address/create` ; après enregistrement → `/address/:id/steps`.
 - Preuves : `lib/features/address_create/address_form_screen.dart:166-231`, `lib/features/address_create/address_form_screen.dart:240-520`, `lib/core/router.dart:266-272`.
 - Données : `addresses.insert(...).select().single()` puis éventuel `addresses.update(photo_url)` ; Storage `photos` via upload (`address_form_screen.dart:156-164,195-225`).
-- Permissions et dépendances : `image_picker`, `geolocator`/`permission_handler` (via capture), `supabase_flutter`, `flutter_map`.
-- Cas limites gérés : nom obligatoire, position GPS obligatoire avant save (`address_form_screen.dart:168-174,320-324,447-449`) ; nettoyage photo ancienne en édition non applicable ici.
+- Permissions et dépendances : `image_picker`, `permission_handler` (`Permission.camera` pour la photo, `openAppSettings` pour la localisation), `geolocator` (capture GPS), `supabase_flutter`, `flutter_map`.
+- Cas limites gérés : nom obligatoire, position GPS obligatoire avant save (`address_form_screen.dart:168-174,320-324,447-449`) ; nettoyage photo ancienne en édition non applicable ici ; photo par appareil ou galerie avec explication/refus gérés dans `lib/core/photo_picker_service.dart`.
 - Limites ou manques constatés : après création, redirection vers étapes et non fiche détail (`address_form_screen.dart:226-230`).
 
 #### F-012 · Modification d’adresse
@@ -229,16 +229,16 @@
 - Cas limites gérés : service GPS désactivé, refus/refus définitif avec bouton « Ouvrir les paramètres du téléphone » (`address_form_screen.dart:105-131,401-408`).
 - Limites ou manques constatés : précision/timeout de `getCurrentPosition()` non paramétrés explicitement (défaut plugin).
 
-#### F-015 · Photo d’adresse (galerie, upload, suppression)
+#### F-015 · Photo d’adresse (appareil photo ou galerie, upload, suppression)
 - Catégorie : Adresses
-- Description : Sélectionne une image dans la galerie (redimensionnée max 1600), l’affiche en aperçu, l’upload au bucket `photos` et permet de la retirer.
+- Description : Propose « Prendre une photo » ou « Choisir dans la galerie » depuis une feuille partagée, demande l’autorisation caméra avec une explication, affiche un aperçu (max 1600 px, qualité 80), l’upload au bucket `photos` et permet de la retirer.
 - Statut : ✅ Complète
 - Où l'utiliser : formulaire adresse.
-- Preuves : `lib/features/address_create/address_form_screen.dart:76-99`, `lib/features/address_create/address_form_screen.dart:156-164`, `lib/features/address_create/address_form_screen.dart:274-337`.
-- Données : Storage `photos` chemin `<addressId>/cover_<timestamp>.<ext>` (`address_form_screen.dart:159-164`) ; champ `addresses.photo_url`.
-- Permissions et dépendances : `image_picker` (`pubspec.yaml:28`), permissions Android caméra/médias déclarées (`AndroidManifest.xml:10-14`, iOS `NSPhotoLibrary*` `Info.plist:27-30`).
-- Cas limites gérés : extension normalisée/sécurisée fallback `jpg` (`address_form_screen.dart:84-86`).
-- Limites ou manques constatés : source galerie uniquement (pas de capture caméra dans ce formulaire) malgré permission CAMERA déclarée.
+- Preuves : `lib/core/photo_picker_service.dart` (service, feuille et états de permission), `lib/features/address_create/address_form_screen.dart` (formulaire), `lib/core/photo_storage.dart` (nettoyage).
+- Données : Storage `photos` chemin `<addressId>/cover_<timestamp>.<ext>` ; champ `addresses.photo_url` ; aucun changement de schéma ni de logique d’upload.
+- Permissions et dépendances : `image_picker` (`pubspec.yaml:28`), `permission_handler` (`pubspec.yaml:21`, `Permission.camera`), permission Android `CAMERA` (`AndroidManifest.xml:10`) ; iOS `NSCameraUsageDescription` et `NSPhotoLibraryUsageDescription` (`Info.plist:33-36`). La galerie utilise le sélecteur système et ne demande aucune permission d’exécution supplémentaire.
+- Cas limites gérés : explication avant la demande système ; refus simple -> message court et galerie proposée ; refus définitif/restreint -> dialogue « Ouvrir les réglages » ; appareil sans caméra ou erreur `image_picker` -> message « Aucun appareil photo disponible » et galerie ; double appui verrouillé ; récupération `retrieveLostData()` sur Android ; extension normalisée/sécurisée fallback `jpg`.
+- Limites ou manques constatés : les permissions `READ_MEDIA_IMAGES` et `READ_EXTERNAL_STORAGE` du manifeste ne sont pas utilisées par le code et ne sont pas nécessaires au sélecteur système sur Android 13+ ; elles restent déclarées (manifeste non modifié dans cette évolution).
 
 #### F-016 · Consultation du détail d’une adresse
 - Catégorie : Adresses
@@ -266,14 +266,14 @@
 
 #### F-018 · Photo de repère et stockage
 - Catégorie : Repères
-- Description : Ajoute/remplace la photo d’un repère via galerie, l’upload dans `photos/<addressId>/` et supprime l’ancienne photo si remplacée/supprimée.
+- Description : Ajoute/remplace/supprime la photo d’un repère via appareil photo ou galerie, l’upload dans `photos/<addressId>/` et supprime l’ancienne photo si remplacée/supprimée.
 - Statut : ✅ Complète
 - Où l'utiliser : feuille « Nouveau repère » / « Modifier le repère ».
-- Preuves : `lib/features/address_detail/widgets/landmark_form_sheet.dart:65-90`, `lib/features/address_detail/widgets/landmark_form_sheet.dart:124-136`, `lib/core/photo_storage.dart:9-28`.
-- Données : Storage bucket `photos`, champ `landmarks.photo_url`.
-- Permissions et dépendances : `image_picker`, permissions médias.
-- Cas limites gérés : aperçu local et suppression de l’ancienne photo best effort (`landmark_form_sheet.dart:133-135`, `photo_storage.dart:26-27`).
-- Limites ou manques constatés : aucune compression/limite de taille explicite côté client hormis `maxWidth: 1600` à la sélection.
+- Preuves : `lib/features/address_detail/widgets/landmark_form_sheet.dart` (feuille), `lib/core/photo_picker_service.dart` (permissions et feuille partagée), `lib/core/photo_storage.dart` (nettoyage).
+- Données : Storage bucket `photos`, champ `landmarks.photo_url` ; aucun changement de schéma ni de logique d’upload.
+- Permissions et dépendances : `image_picker`, `permission_handler` (`Permission.camera`), Android `CAMERA`, iOS `NSCameraUsageDescription` ; galerie via sélecteur système sans permission d’exécution.
+- Cas limites gérés : mêmes parcours que la photo d’adresse (explication, refus simple, refus définitif, appareil sans caméra, double appui, `retrieveLostData()`) ; aperçu local et suppression de l’ancienne photo best effort (`photo_storage.dart:26-27`).
+- Limites ou manques constatés : compression limitée à `maxWidth: 1600` et `imageQuality: 80` à la sélection ; pas de compression supplémentaire avant l’upload.
 
 ### Étapes du trajet
 
@@ -652,11 +652,11 @@
 - Description : Tests unitaires/widget/golden présents ; analyse et exécution de tests effectuées.
 - Statut : 🟡 Partielle
 - Où l'utiliser : développement/CI local.
-- Preuves : `test/widget_test.dart`, `test/help_search_test.dart`, `test/help_navigation_test.dart`, `test/app_bottom_nav_test.dart`, `test/app_background_test.dart`, `test/goldens/*.png` ; résultats : `flutter analyze` → 24 issues (2 erreurs, 1 warning, 21 infos), `flutter test` → 52 tests, 42 passés, 10 échoués.
+- Preuves : `test/widget_test.dart`, `test/help_search_test.dart`, `test/help_navigation_test.dart`, `test/photo_picker_service_test.dart`, `test/app_bottom_nav_test.dart`, `test/app_background_test.dart`, `test/goldens/*.png` ; `flutter analyze` et `flutter test` exécutés localement.
 - Données : n/a.
 - Permissions et dépendances : Flutter SDK/Dart.
-- Cas limites gérés : tests couvrent aide/recherche/navigation, fond, bottom nav (partiellement).
-- Limites ou manques constatés : erreurs bloquantes de compilation statique détectées dans `share_link_sheet.dart:199-201` et échecs multiples (goldens/nav) ; couverture inexistante prouvée pour auth, Supabase, CRUD, partage réel, GPS/carte/trajet.
+- Cas limites gérés : tests couvrent aide/recherche/navigation, fond, bottom nav (partiellement) et permissions photo (accord, refus simple, refus définitif, galerie sans permission, double appui, absence de caméra, photo perdue).
+- Limites ou manques constatés : aucune erreur `flutter analyze`, mais 22 issues de lint et 10 échecs de tests (goldens/mise en page `app_bottom_nav_test.dart`) ; couverture inexistante prouvée pour auth, Supabase, CRUD, partage réel, GPS/carte/trajet.
 
 #### F-052 · Sécurité et confidentialité (constats factuels)
 - Catégorie : Sécurité et confidentialité
@@ -769,11 +769,11 @@
 | `INTERNET` | Oui (`AndroidManifest.xml:3`) | Supabase, MapTiler, OSRM, partage web | Cohérent |
 | `ACCESS_FINE_LOCATION` | Oui (`:6`) | `Geolocator` position/capture/stream (`address_form_screen.dart:133`, `trajet_widgets.dart:73`, `navigation_screen.dart:107-129`) | Cohérent |
 | `ACCESS_COARSE_LOCATION` | Oui (`:7`) | Idem (plugin) | Cohérent |
-| `CAMERA` | Oui (`:10`) | Non observé : `ImagePicker().pickImage(source: ImageSource.gallery...)` uniquement (`address_form_screen.dart:77-78`, `landmark_form_sheet.dart:66-67`) | **Déclarée mais non utilisée directement** dans le code app |
-| `READ_MEDIA_IMAGES` | Oui (`:11`) | Accès galerie via `image_picker` (Android 13+) | Cohérent (dépend plugin) |
-| `READ_EXTERNAL_STORAGE` maxSdk 32 | Oui (`:12-14`) | Galerie anciennes versions | Cohérent (dépend plugin) |
+| `CAMERA` | Oui (`:10`) | `Permission.camera` dans `lib/core/photo_picker_service.dart` (`status`, `request`) pour « Prendre une photo » depuis les formulaires adresse et repère | Cohérent |
+| `READ_MEDIA_IMAGES` | Oui (`:11`) | Galerie via le sélecteur système d’`image_picker` ; aucune demande d’exécution dans le code | Déclarée mais non requise pour le sélecteur système Android 13+ ; conservée (manifeste non modifié) |
+| `READ_EXTERNAL_STORAGE` maxSdk 32 | Oui (`:12-14`) | Galerie via `image_picker` sur les anciennes versions ; aucune demande d’exécution explicite | Déclarée, gérée par le plugin ; conservée (manifeste non modifié) |
 | `hardware.location.gps` required=false | Oui (`:17`) | GPS utilisé si dispo | Cohérent |
-| `hardware.camera` required=false | Oui (`:18`) | Caméra non utilisée explicitement | Déclarée mais usage direct non prouvé |
+| `hardware.camera` required=false | Oui (`:18`) | Appareil photo utilisé si disponible ; sinon message et galerie | Cohérent |
 
 **Intents/deep links Android** : launcher (`:39-42`), reset `carnetadresses://reset-password` (`:44-51`), App Link https `mampionona-rakotovao.github.io/a/*` avec `autoVerify=true` (`:53-64`), fallback `carnetadresses://a/<id>` (`:66-73`).
 
@@ -794,8 +794,8 @@
 
 ## 7. Écarts et anomalies (preuves)
 
-1. **Erreurs de compilation statique détectées par l’analyseur** : `lib/features/address_detail/widgets/share_link_sheet.dart:199-201` contient un doublon de fermeture `],` dans `AlertDialog.actions` (`Expected an identifier`, `Expected to find ')'` — `flutter analyze`). Le fichier peut rester exécutable selon contexte mais l’analyse échoue.
-2. **10 tests en échec** (52 total, 42 passés) : échecs signalés sur `test/app_bottom_nav_test.dart` (ex. ancrage/hauteur attendue 588 vs 592, hauteurTotale 150 vs 121.5 aux lignes ~380/413/469 selon sortie) et autres cas listés en fin de `flutter test` (goldens/background/nav inclus). `flutter analyze` rapporte aussi 24 issues.
+1. **Analyse statique sans erreur, mais dette de lint** : `flutter analyze` ne signale plus d’erreur ; il reste 22 issues (1 warning `unused_element` pour `_webRedirectFallback`, 21 infos `use_build_context_synchronously`, `deprecated_member_use`, `prefer_const_constructors/literals`).
+2. **10 tests en échec** (104 total, 94 passés), tous dans `test/app_bottom_nav_test.dart` : 6 goldens (3, 4 et 5 onglets en clair/sombre) et 4 tests de mise en page (ex. ancrage/hauteur attendue 588 vs 592, hauteurTotale 150 vs 121.5 aux lignes ~380/413/469). Les tests photo, aide, fond, partage et onglets passent.
 3. **Lien partage côté client suppose consultation publique web, serveur l’exige authentifié** : l’aide et la page `/a/:token` évoquent un flux accessible via lien/navigateur/Messenger (`help_content.dart:1669-1688`, `shared_link_screen.dart:217-223`) mais `redeem_share_link` retourne `auth_required` si `auth.uid()` est null (`supabase/migrations/20261104_000001_limite_partage_liens.sql:120-123`) ; anciennes RPC publiques ont été révoquées (`20261104_000001...:386-393`).
 4. **`/share/open` ouvert depuis la barre shell mais sans item dédié explicite** : le shell définit 4 onglets (`Accueil/Adresses/Recherche/Favoris`) et rattache `/share/open` à l’onglet Adresses (`lib/core/app_scaffold.dart`) ; l’utilisateur peut y arriver via navigation interne mais la barre n’expose pas d’onglet dédié.
 5. **Recherche « Partagées avec moi » codée mais non exposée** : `SearchScope.sharedWithMe` et requête `address_permissions` existent (`lib/features/search/search_screen.dart:12,93-104`) mais `SegmentedButton` ne propose que Tout/Mes adresses/Publiques (`search_screen.dart:197-225`). Comportement potentiellement partiel/inaccessible.
@@ -803,21 +803,22 @@
 7. **`_webRedirectFallback` inutilisé** dans `GoogleSignInButton` (`lib/features/auth/widgets/google_sign_in_button.dart:12`, warning analyze). `AppSkeleton` défini mais jamais utilisé (`lib/ui/app_skeleton.dart`, grep).
 8. **Incohérences d’identifiants/packaging** : `applicationId` Gradle `com.pokanel.carnet` (`android/app/build.gradle.kts:26`) vs `namespace` `com.example...` (`:9`), manifest label `carnet_adresses_repere` (`AndroidManifest.xml:21`), `userAgentPackageName` MapTiler `com.example.carnet_adresses_repere` (`carte_widget.dart:99`).
 9. **Secrets/config sensibles en dur** : URL et clé Supabase anon dans le binaire/source (`lib/core/supabase_client.dart:38-39`), `webClientId` Google en dur (`services/google_auth_service.dart:3-4`). Clé MapTiler correctement externalisée (`carte_widget.dart:11`, `dart_defines.example.json`).
-10. **Textes d’aide potentiellement divergents du comportement réel** : aide affirme consultation possible via navigateur/page « Installer l’application » pour lien reçu (`help_content.dart:1669-1688,1792-1815`) mais le rachat serveur impose auth (`20261104_000001...:120-123`) ; aide mentionne permission caméra dans dépannage photo (`help_content.dart:2140-2143`) alors que le code n’utilise que la galerie (`address_form_screen.dart:77-78`).
+10. **Textes d’aide potentiellement divergents du comportement réel** : aide affirme consultation possible via navigateur/page « Installer l’application » pour lien reçu (`help_content.dart:1669-1688,1792-1815`) mais le rachat serveur impose auth (`20261104_000001...:120-123`). Le dépannage photo décrit désormais le comportement réel « Prendre une photo » / « Choisir dans la galerie » et l’article « La photo ne s’ajoute pas / l’appareil photo ne s’ouvre pas » (`lib/core/photo_picker_service.dart`, `help_content.dart`).
 
 ## 8. Qualité et tests
 
 ### `flutter analyze` (exécuté)
-- **Résultat** : 24 issues (2 erreurs, 1 warning, 21 infos) — exécution en ~17.8s.
-- **Erreurs** : `lib/features/address_detail/widgets/share_link_sheet.dart:199` `missing_identifier`, `expected_token`.
+- **Résultat** : 22 issues (0 erreur, 1 warning, 21 infos) — exécution en ~4.4s.
+- **Erreurs** : aucune.
 - **Warning** : `lib/features/auth/widgets/google_sign_in_button.dart:12` `unused_element` (`_webRedirectFallback`).
-- **Infos notables** : `deprecated_member_use` (`supabase_client.dart:39` `anonKey`, `route_step_form_sheet.dart:163` `value`), `use_build_context_synchronously` (`address_form_screen.dart` multiples, `search_screen.dart:321`), `prefer_const_constructors/literals` (`app_theme.dart`, `app_skeleton.dart`, `trajet_widgets.dart`).
+- **Infos notables** : `deprecated_member_use` (`supabase_client.dart:39` `anonKey`, `route_step_form_sheet.dart:163` `value`), `use_build_context_synchronously` (`address_form_screen.dart` multiples, `search_screen.dart:321`), `prefer_const_constructors/literals` (`app_scaffold.dart`, `app_theme.dart`, `app_skeleton.dart`).
 
 ### `flutter test` (exécuté)
-- **Résultat** : 52 tests, **42 passés, 10 échoués** (arrêt avec « Some tests failed »).
-- **Échecs observés en sortie** :
-  - `test/app_bottom_nav_test.dart` : « la barre s'ancre en bas de l'écran du shell » (attendu 588, obtenu 592.0, ~l.380), « ancrée en bas même posée dans le slot bottomNavigationBar » (588 vs 592.0, ~l.413), « hauteurTotale inclut la zone de sécurité » (150 vs 121.5, ~l.469), et autres listés en fin (« Goldens — 3, 4 et 5 onglets... » etc., 6+ supplémentaires).
-- **Tests passés couvrant** : recherche d’aide/normalisation/tokens/suggestions/contenu (`test/help_search_test.dart`), navigation aide/404/articles-catégories inconnus/routes (`test/help_navigation_test.dart`, plusieurs cas passants), fond/app_background (plusieurs cas passants), barre nav (cas passants), widget placeholder (`test/widget_test.dart`).
+- **Résultat** : 104 tests, **94 passés, 10 échoués** (arrêt avec « Some tests failed »).
+- **Échecs observés en sortie** (tous dans `test/app_bottom_nav_test.dart`) :
+  - Goldens : « 3 onglets, clair », « 3 onglets, sombre », « 4 onglets, clair », « 4 onglets, sombre » et les variantes 5 onglets (6 échecs de rendu).
+  - Mise en page : « la barre s'ancre en bas de l'écran du shell » (attendu 588, obtenu 592.0, ~l.380), « ancrée en bas même posée dans le slot bottomNavigationBar » (588 vs 592.0, ~l.413), « hauteurTotale inclut la zone de sécurité » (150 vs 121.5, ~l.469), plus un cas associé (4 échecs).
+- **Tests passés couvrant** : parcours photo (accordé, refus simple, refus définitif, galerie sans permission, double appui, absence de caméra, photo perdue Android — `test/photo_picker_service_test.dart`), recherche d’aide/normalisation/tokens/suggestions/contenu (`test/help_search_test.dart`), navigation aide/404/articles-catégories inconnus/routes (`test/help_navigation_test.dart`), fond/app_background, partage d’accueil (`test/welcome_share_links_test.dart`), onglets shell (`test/app_scaffold_tabs_test.dart`), barre nav (cas passants), widget placeholder (`test/widget_test.dart`).
 
 ### Couverture par catégorie (factuelle)
 | Catégorie | Couverture test prouvée | Non couvert prouvé |
@@ -825,7 +826,7 @@
 | Aide et accompagnement | Recherche aide, contenu, navigation aide/routes erreurs (`help_search_test.dart`, `help_navigation_test.dart`) | UI complète centre d’aide, feedback persistance, tour onboarding, support mail réel |
 | Interface/design | Bottom nav, fonds/goldens, déterminisme/perf fond (partiel) (`app_bottom_nav_test.dart`, `app_background_test.dart`) | Thème persistance, accessibilité, animations réelles multi-écrans |
 | Compte/auth | — | Login/signup/confirm/reset/Google, gardes routeur auth |
-| Adresses/repères/étapes | — | CRUD, formulaires, upload photos, suppression/cascades |
+| Adresses/repères/étapes | Parcours photo : permission accordée/refusée, refus définitif, galerie sans permission, double appui, caméra absente, photo perdue Android (`test/photo_picker_service_test.dart`) | CRUD complet, formulaires, upload Supabase, suppression/cascades |
 | Favoris/recherche | — | Requêtes Supabase, favoris, périmètres recherche |
 | Carte/trajet | — | MapTiler, OSRM, GPS/guidage, Google Maps |
 | Partage | — | RPC partage, deep links `/a/:token`, états expiré/complet/révoqué |

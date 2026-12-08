@@ -6,8 +6,9 @@ comment y aller.
 
 ## Fonctionnalités principales
 
-- Création d’adresses avec photo, localité, position GPS et niveau de visibilité.
+- Création d’adresses avec photo (appareil photo ou galerie), localité, position GPS et niveau de visibilité.
 - Repères et étapes pour décrire précisément le chemin jusqu’au lieu.
+- Autorisation de l’appareil photo expliquée avant la demande système ; la galerie reste toujours disponible en alternative.
 - Carte avec vues plan et satellite.
 - Recherche par nom, localité ou repère, et adresses favorites.
 - Partage d’adresses par lien temporaire.

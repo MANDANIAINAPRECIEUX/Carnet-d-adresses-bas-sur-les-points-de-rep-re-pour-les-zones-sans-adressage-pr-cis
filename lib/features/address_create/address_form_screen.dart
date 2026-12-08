@@ -1,17 +1,19 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../core/photo_picker_service.dart';
 import '../../core/photo_storage.dart';
 import '../../core/supabase_client.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../models/address.dart';
 import '../help/widgets/contextual_help_button.dart';
 import '../../ui/app_background.dart';
+import '../../ui/app_button.dart';
 import '../../ui/app_feedback.dart';
 import '../../ui/section.dart';
 import '../../ui/status_chip.dart';
@@ -46,6 +48,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   bool _locatingGps = false;
   bool _saving = false;
+  bool _pickingPhoto = false;
+  bool _photoSheetOpen = false;
   bool _locationBlocked = false;
   int _posRevision = 0;
 
@@ -63,6 +67,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     _longitude = existing?.longitude;
     _existingPhotoUrl = existing?.photoUrl;
     _originalPhotoUrl = existing?.photoUrl;
+    unawaited(_recoverLostPhoto());
   }
 
   @override
@@ -73,19 +78,51 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 1600);
+  Future<void> _recoverLostPhoto() async {
+    final picked = await PhotoPickerService.instance.recupererPhotoPerdue();
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
-    final rawExt = picked.name.contains('.')
-        ? picked.name.split('.').last.toLowerCase()
-        : 'jpg';
+    if (!mounted || _pickedPhotoBytes != null) return;
     setState(() {
       _pickedPhotoBytes = bytes;
-      _pickedPhotoExt =
-          RegExp(r'^[a-z0-9]{1,5}$').hasMatch(rawExt) ? rawExt : 'jpg';
+      _pickedPhotoExt = extensionPhoto(picked);
     });
+  }
+
+  bool get _hasPhoto => _pickedPhotoBytes != null || _existingPhotoUrl != null;
+
+  Future<void> _openPhotoSheet() async {
+    if (_pickingPhoto || _photoSheetOpen) return;
+    _photoSheetOpen = true;
+    PhotoAction? action;
+    try {
+      action = await showPhotoSourceSheet(context, hasPhoto: _hasPhoto);
+    } finally {
+      _photoSheetOpen = false;
+    }
+    if (!mounted || action == null) return;
+
+    if (action == PhotoAction.remove) {
+      await _removePhoto();
+      return;
+    }
+
+    setState(() => _pickingPhoto = true);
+    try {
+      final source = action == PhotoAction.camera
+          ? PhotoSource.camera
+          : PhotoSource.gallery;
+      final picked = await choisirPhoto(context, source);
+      if (!mounted || picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedPhotoBytes = bytes;
+        _pickedPhotoExt = extensionPhoto(picked);
+      });
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
   }
 
   Future<void> _removePhoto() async {
@@ -274,8 +311,11 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                 description:
                     'Ajoutez une photo pour faciliter la reconnaissance du lieu.',
                 children: [
-                  GestureDetector(
-                    onTap: _pickPhoto,
+                  Semantics(
+                    image: true,
+                    label: _hasPhoto
+                        ? 'Aperçu de la photo de l\'adresse'
+                        : 'Aucune photo pour l\'instant',
                     child: Container(
                       height: 180,
                       decoration: BoxDecoration(
@@ -309,7 +349,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
-                                        'Appuyer pour ajouter une photo',
+                                        'Aucune photo pour l\'instant',
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(
                                           color: scheme.onSurfaceVariant,
@@ -325,15 +365,13 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                       ),
                     ),
                   ),
-                  if (_pickedPhotoBytes != null || _existingPhotoUrl != null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _removePhoto,
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('Supprimer la photo'),
-                      ),
-                    ),
+                  AppButton.tonal(
+                    label: _hasPhoto ? 'Changer la photo' : 'Ajouter une photo',
+                    icon: Icons.add_a_photo_outlined,
+                    loading: _pickingPhoto,
+                    onPressed: _pickingPhoto ? null : _openPhotoSheet,
+                    expanded: true,
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),

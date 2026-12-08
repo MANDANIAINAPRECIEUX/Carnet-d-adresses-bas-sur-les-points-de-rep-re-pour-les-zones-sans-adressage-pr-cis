@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import '../../../core/photo_picker_service.dart';
 import '../../../core/photo_storage.dart';
 import '../../../core/supabase_client.dart';
 import '../../../models/landmark.dart';
+import '../../../ui/app_button.dart';
+import '../../../ui/app_feedback.dart';
 
 /// Ouvre un formulaire en bas d'écran pour créer ou modifier un repère.
 /// Retourne true si l'enregistrement a réussi.
@@ -50,6 +53,8 @@ class _LandmarkFormSheetState extends State<_LandmarkFormSheet> {
   String? _existingPhotoUrl;
   String? _originalPhotoUrl;
   bool _saving = false;
+  bool _pickingPhoto = false;
+  bool _photoSheetOpen = false;
   String? _error;
 
   @override
@@ -60,17 +65,58 @@ class _LandmarkFormSheetState extends State<_LandmarkFormSheet> {
         TextEditingController(text: widget.existing?.description ?? '');
     _existingPhotoUrl = widget.existing?.photoUrl;
     _originalPhotoUrl = widget.existing?.photoUrl;
+    unawaited(_recoverLostPhoto());
   }
 
-  Future<void> _pickImage() async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 1600);
+  bool get _hasPhoto => _pickedBytes != null || _existingPhotoUrl != null;
+
+  Future<void> _recoverLostPhoto() async {
+    final picked = await PhotoPickerService.instance.recupererPhotoPerdue();
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
+    if (!mounted || _pickedBytes != null) return;
     setState(() {
       _pickedBytes = bytes;
       _pickedFileName = picked.name;
     });
+  }
+
+  Future<void> _openPhotoSheet() async {
+    if (_pickingPhoto || _photoSheetOpen) return;
+    _photoSheetOpen = true;
+    PhotoAction? action;
+    try {
+      action = await showPhotoSourceSheet(context, hasPhoto: _hasPhoto);
+    } finally {
+      _photoSheetOpen = false;
+    }
+    if (!mounted || action == null) return;
+
+    if (action == PhotoAction.remove) {
+      setState(() {
+        _pickedBytes = null;
+        _pickedFileName = null;
+        _existingPhotoUrl = null;
+      });
+      return;
+    }
+
+    setState(() => _pickingPhoto = true);
+    try {
+      final source = action == PhotoAction.camera
+          ? PhotoSource.camera
+          : PhotoSource.gallery;
+      final picked = await choisirPhoto(context, source);
+      if (!mounted || picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedBytes = bytes;
+        _pickedFileName = picked.name;
+      });
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
   }
 
   Future<String?> _uploadPhotoIfNeeded() async {
@@ -125,7 +171,14 @@ class _LandmarkFormSheetState extends State<_LandmarkFormSheet> {
 
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = e.toString());
+      debugPrint('LandmarkFormSheet._save → $e');
+      if (!mounted) return;
+      setState(() {
+        _error = friendlyErrorMessage(
+          e,
+          fallback: 'Impossible d\'enregistrer le repère. Réessayez.',
+        );
+      });
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -140,76 +193,97 @@ class _LandmarkFormSheetState extends State<_LandmarkFormSheet> {
         top: 16,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.existing != null ? 'Modifier le repère' : 'Nouveau repère',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16),
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                height: 140,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade400),
-                  borderRadius: BorderRadius.circular(8),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.existing != null
+                    ? 'Modifier le repère'
+                    : 'Nouveau repère',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              Semantics(
+                image: true,
+                label: _hasPhoto
+                    ? 'Aperçu de la photo du repère'
+                    : 'Aucune photo pour l\'instant',
+                child: Container(
+                  height: 140,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: _pickedBytes != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.memory(_pickedBytes!, fit: BoxFit.cover),
+                        )
+                      : (_existingPhotoUrl != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(_existingPhotoUrl!,
+                                  fit: BoxFit.cover),
+                            )
+                          : Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 40,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            )),
                 ),
-                child: _pickedBytes != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(_pickedBytes!, fit: BoxFit.cover),
+              ),
+              const SizedBox(height: 12),
+              AppButton.tonal(
+                label: _hasPhoto ? 'Changer la photo' : 'Ajouter une photo',
+                icon: Icons.add_a_photo_outlined,
+                loading: _pickingPhoto,
+                onPressed: _pickingPhoto ? null : _openPhotoSheet,
+                expanded: true,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                    labelText: 'Nom *', border: OutlineInputBorder()),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Nom obligatoire' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child:
+                      Text(_error!, style: const TextStyle(color: Colors.red)),
+                ),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: _saving
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : (_existingPhotoUrl != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.network(_existingPhotoUrl!,
-                                fit: BoxFit.cover),
-                          )
-                        : const Center(
-                            child: Icon(Icons.add_a_photo,
-                                size: 40, color: Colors.grey),
-                          )),
+                    : const Text('Enregistrer'),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                  labelText: 'Nom *', border: OutlineInputBorder()),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Nom obligatoire' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 12),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
-              ),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      height: 18,
-                      width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Enregistrer'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
