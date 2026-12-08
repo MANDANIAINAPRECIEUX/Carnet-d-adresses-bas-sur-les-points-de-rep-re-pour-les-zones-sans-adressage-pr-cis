@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import '../../core/supabase_client.dart';
 import '../../models/landmark.dart';
 import '../../models/route_step.dart';
@@ -33,6 +34,8 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
 
   final List<RouteStep> _steps = [];
   List<Landmark> _landmarks = [];
+  LatLng? _addressPosition;
+  bool _addressPositionChargee = false;
   bool _saving = false;
   bool _loadingLandmarks = true;
   String? _landmarksError;
@@ -72,11 +75,35 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
     }
   }
 
+  Future<LatLng?> _positionAdresse() async {
+    if (_addressPositionChargee) return _addressPosition;
+    _addressPositionChargee = true;
+    try {
+      final row = await supabase
+          .from('addresses')
+          .select('latitude, longitude')
+          .eq('id', widget.addressId)
+          .maybeSingle();
+      if (row != null) {
+        _addressPosition = LatLng(
+          (row['latitude'] as num).toDouble(),
+          (row['longitude'] as num).toDouble(),
+        );
+      }
+    } catch (_) {
+      // Best effort : le formulaire reste utilisable sans cette position.
+    }
+    return _addressPosition;
+  }
+
   Future<void> _addLandmark() async {
+    final position = await _positionAdresse();
+    if (!mounted) return;
     final ok = await showLandmarkFormSheet(
       context,
       addressId: widget.addressId,
       nextPositionOrder: _landmarks.length + 1,
+      addressPosition: position,
     );
     if (ok == true) await _loadLandmarks();
   }
@@ -149,63 +176,63 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
         style: AppBackgroundStyle.rues,
         child: Column(
           children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _PageChip(
-                    label: 'Repères (${_landmarks.length})',
-                    icon: Icons.place,
-                    active: _page == 0,
-                    onTap: () => setState(() => _page = 0),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _PageChip(
-                    label: 'Étapes (${_steps.length})',
-                    icon: Icons.route,
-                    active: _page == 1,
-                    onTap: () => setState(() => _page = 1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _page == 0 ? _buildLandmarksPage() : _buildStepsPage(),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
+            Padding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
-              child: _page == 0
-                  ? SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => setState(() => _page = 1),
-                        icon: const Icon(Icons.arrow_forward),
-                        label: const Text('Passer aux étapes du trajet'),
-                      ),
-                    )
-                  : SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: _finish,
-                        child: Text(
-                          _steps.isEmpty
-                              ? "Terminer sans ajouter d'étape"
-                              : 'Terminer (${_steps.length} étape${_steps.length > 1 ? 's' : ''} ajoutée${_steps.length > 1 ? 's' : ''})',
+                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _PageChip(
+                      label: 'Repères (${_landmarks.length})',
+                      icon: Icons.place,
+                      active: _page == 0,
+                      onTap: () => setState(() => _page = 0),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PageChip(
+                      label: 'Étapes (${_steps.length})',
+                      icon: Icons.route,
+                      active: _page == 1,
+                      onTap: () => setState(() => _page = 1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _page == 0 ? _buildLandmarksPage() : _buildStepsPage(),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
+                child: _page == 0
+                    ? SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => setState(() => _page = 1),
+                          icon: const Icon(Icons.arrow_forward),
+                          label: const Text('Passer aux étapes du trajet'),
+                        ),
+                      )
+                    : SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: _finish,
+                          child: Text(
+                            _steps.isEmpty
+                                ? "Terminer sans ajouter d'étape"
+                                : 'Terminer (${_steps.length} étape${_steps.length > 1 ? 's' : ''} ajoutée${_steps.length > 1 ? 's' : ''})',
+                          ),
                         ),
                       ),
-                    ),
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );

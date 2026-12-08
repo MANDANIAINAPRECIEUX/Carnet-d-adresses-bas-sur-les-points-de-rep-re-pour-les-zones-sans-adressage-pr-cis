@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -17,8 +16,7 @@ import '../../ui/app_button.dart';
 import '../../ui/app_feedback.dart';
 import '../../ui/section.dart';
 import '../../ui/status_chip.dart';
-import '../../widgets/carte_widget.dart';
-import '../../widgets/map_type_buttons.dart';
+import '../../widgets/position_picker_map.dart';
 
 class AddressFormScreen extends StatefulWidget {
   final Address? existingAddress;
@@ -439,7 +437,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                     ),
                   if (_latitude != null && _longitude != null) ...[
                     const SizedBox(height: AppSpacing.sm),
-                    _PositionPickerMap(
+                    PositionPickerMap(
                       key: ValueKey('gps-$_posRevision'),
                       initialPosition: LatLng(_latitude!, _longitude!),
                       onPositionChanged: (p) => setState(() {
@@ -531,121 +529,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Carte de sélection de la position : la position retenue correspond au
-/// centre de l'écran (épingle centrale). On fait glisser la carte pour
-/// ajuster le point.
-class _PositionPickerMap extends StatefulWidget {
-  final LatLng initialPosition;
-  final ValueChanged<LatLng> onPositionChanged;
-
-  const _PositionPickerMap({
-    super.key,
-    required this.initialPosition,
-    required this.onPositionChanged,
-  });
-
-  @override
-  State<_PositionPickerMap> createState() => _PositionPickerMapState();
-}
-
-class _PositionPickerMapState extends State<_PositionPickerMap> {
-  final MapController _controller = MapController();
-  late LatLng _position = widget.initialPosition;
-  bool _satellite = true;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onMapEvent(MapEvent event) {
-    if (event is! MapEventMoveEnd) return;
-    final center = event.camera.center;
-    widget.onPositionChanged(center);
-    setState(() => _position = center);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return ClipRRect(
-      borderRadius: AppRadius.cardRadius,
-      child: SizedBox(
-        height: 240,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CarteWidget(
-              centre: widget.initialPosition,
-              zoom: 16,
-              controller: _controller,
-              onMapEvent: _onMapEvent,
-              satellite: _satellite,
-              onSatelliteChanged: (value) => setState(() => _satellite = value),
-              afficherBoutonBascule: false,
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: MapTypeButtons(
-                satellite: _satellite,
-                onChanged: (value) => setState(() => _satellite = value),
-              ),
-            ),
-            IgnorePointer(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.location_on, size: 42, color: Colors.red),
-                  const SizedBox(height: 2),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: scheme.inverseSurface.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${_position.latitude.toStringAsFixed(5)}, '
-                      '${_position.longitude.toStringAsFixed(5)}',
-                      style: TextStyle(
-                          color: scheme.onInverseSurface, fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              bottom: 8,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color:
-                          scheme.surfaceContainerHighest.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Faites glisser la carte pour ajuster la position',
-                      style: theme.textTheme.labelSmall,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

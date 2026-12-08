@@ -8,6 +8,8 @@ comment y aller.
 
 - Création d’adresses avec photo (appareil photo ou galerie), localité, position GPS et niveau de visibilité.
 - Repères et étapes pour décrire précisément le chemin jusqu’au lieu.
+- Position facultative d’un repère (GPS ou choix sur la carte), affichée sur la carte et utilisée comme point de passage.
+- Itinéraire direct ou par les repères, dans leur ordre, avec comparaison des deux trajets et guidage repère par repère. « Naviguer » transmet les repères à Google Maps (9 points de passage maximum) quand l’option est active.
 - Autorisation de l’appareil photo expliquée avant la demande système ; la galerie reste toujours disponible en alternative.
 - Carte avec vues plan et satellite.
 - Recherche par nom, localité ou repère, et adresses favorites.
@@ -126,7 +128,10 @@ flutter test
 ```
 
 Les tests couvrent notamment la recherche dans l’aide et la navigation depuis
-les articles, les aides contextuelles et les écrans d’erreur.
+les articles, les aides contextuelles, les écrans d’erreur, le parcours photo,
+la construction et l’analyse des itinéraires OSRM multi-points, les règles de
+sélection des repères de passage et le formulaire de repère avec position
+facultative.
 
 ## Structure du projet
 

@@ -28,10 +28,10 @@
 | F-011 | Création d’adresse (formulaire complet) | Adresses | ✅ | `/address/create` |
 | F-012 | Modification d’adresse | Adresses | ✅ | `/address/:id/edit` |
 | F-013 | Suppression d’adresse et nettoyage photos | Adresses | ✅ | `/address/:id` |
-| F-014 | Capture GPS et choix position sur carte | Adresses | ✅ | `/address/create`, `/address/:id/edit` |
+| F-014 | Capture GPS et choix position sur carte (sélecteur partagé) | Adresses / Repères | ✅ | `/address/create`, `/address/:id/edit`, feuille repère |
 | F-015 | Photo d’adresse (galerie, upload Storage) | Adresses | ✅ | formulaire adresse |
 | F-016 | Consultation détail d’adresse (propriétaire/visiteur) | Adresses | ✅ | `/address/:id` |
-| F-017 | Repères : création, détail, modification, suppression | Repères | ✅ | `/address/:id`, `/address/:id/steps`, détail partagé |
+| F-017 | Repères : création, position facultative, détail, modification, suppression | Repères | ✅ | `/address/:id`, `/address/:id/steps`, détail partagé |
 | F-018 | Photo de repère et stockage | Repères | ✅ | feuille repère |
 | F-019 | Étapes du trajet : ajout, détail, modification, suppression | Étapes du trajet | ✅ | `/address/:id`, `/address/:id/steps` |
 | F-020 | Assistant de finalisation (repères puis étapes) | Étapes du trajet / Repères | ✅ | `/address/:id/steps` |
@@ -41,9 +41,9 @@
 | F-024 | Carte MapTiler plan/satellite, marqueurs, attribution | Carte | ✅ | fiches/formulaires/guidage |
 | F-025 | Bascule vue carte et sélection de position | Carte | ✅ | formulaires/adresses |
 | F-026 | Comportement carte sans clé / erreur tuiles | Carte | 🟡 | `CarteWidget` |
-| F-027 | Calcul d’itinéraire OSRM (voiture) | Trajet | ✅ | fiche adresse |
-| F-028 | Guidage intégré GPS (suivi, recalcul, arrivée) | Trajet | ✅ | écran navigation (push) |
-| F-029 | Ouverture navigation externe Google Maps | Trajet | ✅ | fiche/guidage |
+| F-027 | Calcul d’itinéraire OSRM direct ou par repères (voiture) | Trajet | ✅ | fiche adresse |
+| F-028 | Guidage intégré GPS (repères, suivi, recalcul, arrivée) | Trajet | ✅ | écran navigation (push) |
+| F-029 | Ouverture navigation externe Google Maps avec points de passage | Trajet | ✅ | fiche/guidage |
 | F-030 | Création de lien de partage (durée, nb personnes) | Partage | ✅ | feuille partage (fiche adresse) |
 | F-031 | Liste, historique, repartage et révocation des liens | Partage | ✅ | feuille partage |
 | F-032 | Ouverture d’un lien partagé (écran dédié `/a/:token`) | Partage | ✅ | `/a/:token` |
@@ -220,10 +220,10 @@
 
 #### F-014 · Capture GPS et sélection de position sur carte
 - Catégorie : Adresses
-- Description : Récupère la position courante, gère permissions/service GPS, permet d’affiner le point en déplaçant la carte sous une épingle centrale.
+- Description : Récupère la position courante, gère permissions/service GPS et permet d’affiner le point en déplaçant la carte sous une épingle centrale. Le sélecteur de carte est partagé avec le formulaire de repère.
 - Statut : ✅ Complète
-- Où l'utiliser : formulaire adresse `/address/create` ou `/address/:id/edit`, section Localisation.
-- Preuves : `lib/features/address_create/address_form_screen.dart:101-147`, `lib/features/address_create/address_form_screen.dart:389-451`, `lib/features/address_create/address_form_screen.dart:531-639`.
+- Où l'utiliser : formulaire adresse `/address/create` ou `/address/:id/edit`, section Localisation ; formulaire de repère (position facultative).
+- Preuves : `lib/features/address_create/address_form_screen.dart` (capture et formulaire), `lib/widgets/position_picker_map.dart` (sélecteur partagé), `lib/features/address_detail/widgets/landmark_form_sheet.dart` (réutilisation).
 - Données : aucune écriture DB directe ; met à jour état local latitude/longitude/type GPS.
 - Permissions et dépendances : `geolocator` (`pubspec.yaml:20`), `permission_handler` (`pubspec.yaml:21`), `flutter_map` ; permissions Android `ACCESS_FINE/COARSE_LOCATION` (`AndroidManifest.xml:6-7`).
 - Cas limites gérés : service GPS désactivé, refus/refus définitif avec bouton « Ouvrir les paramètres du téléphone » (`address_form_screen.dart:105-131,401-408`).
@@ -253,16 +253,16 @@
 
 ### Repères
 
-#### F-017 · Repères : création, détail, modification, suppression
+#### F-017 · Repères : création, position facultative, détail, modification, suppression
 - Catégorie : Repères
-- Description : Permet au propriétaire d’ajouter, consulter, modifier et supprimer des repères d’une adresse, avec affichage des étapes associées dans le détail.
+- Description : Permet au propriétaire d’ajouter, consulter, modifier et supprimer des repères d’une adresse, avec affichage des étapes associées dans le détail. La position GPS ou carte est facultative : un repère sans position reste pleinement utilisable dans la description du trajet.
 - Statut : ✅ Complète
 - Où l'utiliser : `/address/:id` section « Repères » ; détail repère (tap) ; `/address/:id/steps` (page repères).
-- Preuves : `lib/features/address_detail/address_detail_screen.dart:225-323`, `lib/features/address_detail/address_detail_screen.dart:581-635`, `lib/features/address_detail/widgets/landmark_form_sheet.dart:24-47`, `lib/features/address_detail/widgets/landmark_form_sheet.dart:92-137`, `lib/features/address_detail/widgets/landmark_detail_sheet.dart:20-170`.
-- Données : `landmarks.insert/update/delete().select()`, lecture `route_steps` associées par `landmark_id`.
-- Permissions et dépendances : `image_picker`, `supabase_flutter`.
-- Cas limites gérés : suppression confirmée et vérifiée (`delete().select()` vide signalé) (`address_detail_screen.dart:247-279`) ; suppression repère ne supprime pas les étapes (message aide) (`help_content.dart:904-906`).
-- Limites ou manques constatés : le formulaire repère ne saisit pas latitude/longitude (champs existent au modèle mais non édités) (`landmark_form_sheet.dart:49-53,109-118`).
+- Preuves : `lib/features/address_detail/address_detail_screen.dart` (liste et actions), `lib/features/address_detail/widgets/landmark_form_sheet.dart` (formulaire et position), `lib/features/address_detail/widgets/landmark_detail_sheet.dart` (détail), `lib/widgets/position_picker_map.dart` (sélecteur partagé).
+- Données : `landmarks.insert/update/delete().select()`, lecture `route_steps` associées par `landmark_id`. `latitude` et `longitude` sont écrites ensemble ou laissées nulles ; `position_order` est conservé.
+- Permissions et dépendances : `image_picker`, `permission_handler`, `geolocator`, `flutter_map`, `supabase_flutter`.
+- Cas limites gérés : suppression confirmée et vérifiée (`delete().select()` vide signalé) ; suppression d’un repère ne supprime pas les étapes ; position jamais obligatoire ; latitude/longitude validées ensemble et bornées ; précision GPS signalée au-delà de 30 m ; confirmation non bloquante si le repère est à plus de 5 km de l’adresse ; action « Effacer la position ».
+- Limites ou manques constatés : la distance repère/adresse n’est affichée que lors de la saisie ; aucune contrainte SQL de cohérence latitude/longitude n’est présente dans les migrations fournies (proposition en annexe, non exécutée).
 
 #### F-018 · Photo de repère et stockage
 - Catégorie : Repères
@@ -373,38 +373,38 @@
 
 ### Trajet
 
-#### F-027 · Calcul d’itinéraire OSRM
+#### F-027 · Calcul d’itinéraire OSRM direct ou par repères
 - Catégorie : Trajet
-- Description : Calcule un itinéraire voiture via l’API publique OSRM et retourne géométrie, étapes, distance et durée.
+- Description : Calcule un itinéraire voiture via l’API publique OSRM et retourne géométrie, étapes, distance et durée. Un second calcul peut traverser des repères positionnés, dans l’ordre `position_order`, avec un maximum de 10 points OSRM (départ + 8 repères + arrivée).
 - Statut : ✅ Complète
 - Où l'utiliser : section « Trajet » de la fiche adresse/partagée (bouton Itinéraire) et initialisation du guidage.
-- Preuves : `lib/core/route_service.dart:67-122`, `lib/features/address_detail/widgets/trajet_widgets.dart` (consommation), `lib/features/navigation/navigation_screen.dart:112-121`.
-- Données : HTTP GET externe `https://router.project-osrm.org/route/v1/driving/...` ; aucune donnée Supabase.
-- Permissions et dépendances : `http` (`pubspec.yaml:45`), `INTERNET`.
-- Cas limites gérés : timeout 15s, statut non 200/code non `Ok`/exception -> `null` (`route_service.dart:78-120`).
-- Limites ou manques constatés : service public sans clé ni SLA connu dans le code ; mode voiture uniquement (dur) (`route_service.dart:74`, aide `help_content.dart:1493-1516`).
+- Preuves : `lib/core/route_service.dart` (`construireUrlOsrmVia`, `analyserReponseOsrm`, `filtrerViaUtilisables`, `selectionnerRepereVia`, `getRouteVia`), `lib/features/address_detail/widgets/trajet_widgets.dart` (comparaison direct/via, bascule et avertissements), `lib/features/navigation/navigation_screen.dart` (guidage via).
+- Données : HTTP GET externe `https://router.project-osrm.org/route/v1/driving/...` avec coordonnées en ordre `lon,lat` ; aucune donnée Supabase.
+- Permissions et dépendances : `http` (`pubspec.yaml`), `INTERNET`.
+- Cas limites gérés : timeout 15s, statut non 200/code non `Ok`/exception -> `null` ; repères sans position, déjà dépassés ou à moins de 30 m du départ, de la destination ou d’un autre repère ignorés ; liste plafonnée à 8 points de passage ; comparaison parallèle du trajet direct et du trajet par les repères ; avertissement non bloquant si le repère est à plus de 60 m de la route ou si le trajet via dépasse 2,5 fois le trajet direct.
+- Limites ou manques constatés : service public sans clé ni SLA connu dans le code ; mode voiture uniquement (dur) ; la sélection des repères est une heuristique locale, sans optimisation globale de l’ordre.
 
 #### F-028 · Guidage intégré en temps réel
 - Catégorie : Trajet
-- Description : Ouvre un écran de guidage avec position courante, prochaine manœuvre, distance/temps restants, recalcul hors itinéraire et détection d’arrivée.
+- Description : Ouvre un écran de guidage avec position courante, prochaine manœuvre, distance/temps restants, prochain repère et progression, recalcul hors itinéraire et détection d’arrivée.
 - Statut : ✅ Complète
 - Où l'utiliser : fiche adresse/partagée → bouton « Guidage » (écran `NavigationScreen`, navigation par `Navigator.push`).
-- Preuves : `lib/features/navigation/navigation_screen.dart:13-209`, `lib/features/navigation/navigation_screen.dart:328-466`, `lib/features/address_detail/widgets/trajet_widgets.dart` (lancement).
-- Données : `RouteService`, flux `Geolocator.getPositionStream`.
+- Preuves : `lib/features/navigation/navigation_screen.dart`, `lib/features/address_detail/widgets/trajet_widgets.dart` (lancement et transmission des repères), `lib/core/route_service.dart` (filtrage partagé).
+- Données : `RouteService.getRoute`/`getRouteVia`, flux `Geolocator.getPositionStream`.
 - Permissions et dépendances : `geolocator`, permissions localisation, `flutter_map`, `http`.
-- Cas limites gérés : refus/absence GPS -> message et repli Google Maps (`navigation_screen.dart:73-110,339-353`) ; recalcul max toutes les 15s si écart > 60m (`navigation_screen.dart:178-183,151`) ; arrivée < 30m (`navigation_screen.dart:163-170`).
+- Cas limites gérés : refus/absence GPS -> message et repli Google Maps ; recalcul max toutes les 15s si écart > 60 m ; repères franchis détectés à moins de 30 m avec retour haptique et message ; photo/description du prochain repère affichées à moins de 150 m ; arrivée finale annoncée uniquement à moins de 30 m de la destination ; les repères déjà franchis ne sont pas réinjectés lors d’un recalcul.
 - Limites ou manques constatés : écran non déclaré dans `go_router` (accessible via push interne uniquement) ; dépend fortement du service OSRM/public et du GPS.
 
-#### F-029 · Navigation externe Google Maps
+#### F-029 · Navigation externe Google Maps avec points de passage
 - Catégorie : Trajet
-- Description : Ouvre Google Maps en mode voiture vers la destination comme solution principale ou de secours.
+- Description : Ouvre Google Maps en mode voiture vers la destination comme solution principale ou de secours. Quand « Passer par les repères » est actif, les repères sont transmis comme points de passage (maximum 9, limite Google Maps).
 - Statut : ✅ Complète
 - Où l'utiliser : boutons « Naviguer » (fiche/trajet), secours écran guidage.
-- Preuves : `lib/core/navigation_launcher.dart:4-12`, `lib/features/navigation/navigation_screen.dart:349-351`.
-- Données : URL `https://www.google.com/maps/dir/?api=1...`.
-- Permissions et dépendances : `url_launcher` (`pubspec.yaml:46`), application Google Maps/navigateur externe.
-- Cas limites gérés : retourne bool de lancement (`navigation_launcher.dart:11`) ; utilisé en fallback si guidage impossible (`navigation_screen.dart:339-353`).
-- Limites ou manques constatés : pas de vérification/feedback explicite si `launchUrl` retourne false dans tous les appelants (non systématiquement traité).
+- Preuves : `lib/core/navigation_launcher.dart` (origine et waypoints optionnels), `lib/features/address_detail/widgets/trajet_widgets.dart` (transmission), `lib/features/navigation/navigation_screen.dart` (repli).
+- Données : URL `https://www.google.com/maps/dir/?api=1...` avec `origin` uniquement si la position est connue et `waypoints` borné à 9.
+- Permissions et dépendances : `url_launcher` (`pubspec.yaml`), application Google Maps/navigateur externe.
+- Cas limites gérés : retourne un booléen de lancement ; avertissement si l’ouverture échoue depuis la fiche ; utilisé en repli si le guidage intégré est impossible.
+- Limites ou manques constatés : Google Maps peut réordonner ou ignorer certains points de passage ; l’application ne contrôle pas l’interface externe.
 
 ### Partage
 
@@ -652,11 +652,11 @@
 - Description : Tests unitaires/widget/golden présents ; analyse et exécution de tests effectuées.
 - Statut : 🟡 Partielle
 - Où l'utiliser : développement/CI local.
-- Preuves : `test/widget_test.dart`, `test/help_search_test.dart`, `test/help_navigation_test.dart`, `test/photo_picker_service_test.dart`, `test/app_bottom_nav_test.dart`, `test/app_background_test.dart`, `test/goldens/*.png` ; `flutter analyze` et `flutter test` exécutés localement.
+- Preuves : `test/widget_test.dart`, `test/help_search_test.dart`, `test/help_navigation_test.dart`, `test/photo_picker_service_test.dart`, `test/route_service_test.dart` (URL OSRM multi-points, analyse des tronçons, sélection des repères), `test/landmark_via_widgets_test.dart` (formulaire sans position, effacement, visibilité de la bascule), `test/app_bottom_nav_test.dart`, `test/app_background_test.dart`, `test/goldens/*.png` ; `flutter analyze` et `flutter test` exécutés localement.
 - Données : n/a.
 - Permissions et dépendances : Flutter SDK/Dart.
-- Cas limites gérés : tests couvrent aide/recherche/navigation, fond, bottom nav (partiellement) et permissions photo (accord, refus simple, refus définitif, galerie sans permission, double appui, absence de caméra, photo perdue).
-- Limites ou manques constatés : aucune erreur `flutter analyze`, mais 22 issues de lint et 10 échecs de tests (goldens/mise en page `app_bottom_nav_test.dart`) ; couverture inexistante prouvée pour auth, Supabase, CRUD, partage réel, GPS/carte/trajet.
+- Cas limites gérés : tests couvrent aide/recherche/navigation, fond, bottom nav (partiellement), permissions photo (accord, refus simple, refus définitif, galerie sans permission, double appui, absence de caméra, photo perdue), construction et analyse d’itinéraires OSRM multi-points, règles de sélection des repères de passage, formulaire de repère sans position, effacement de position et visibilité de la bascule « Passer par les repères ».
+- Limites ou manques constatés : aucune erreur `flutter analyze`, mais 22 issues de lint et 10 échecs de tests préexistants (goldens/mise en page `app_bottom_nav_test.dart`) ; couverture désormais partielle pour trajet/repères (helpers OSRM, sélection, formulaire), mais inexistante pour auth, Supabase, CRUD réel, partage réel, GPS/carte et appels réseau.
 
 #### F-052 · Sécurité et confidentialité (constats factuels)
 - Catégorie : Sécurité et confidentialité
@@ -795,7 +795,7 @@
 ## 7. Écarts et anomalies (preuves)
 
 1. **Analyse statique sans erreur, mais dette de lint** : `flutter analyze` ne signale plus d’erreur ; il reste 22 issues (1 warning `unused_element` pour `_webRedirectFallback`, 21 infos `use_build_context_synchronously`, `deprecated_member_use`, `prefer_const_constructors/literals`).
-2. **10 tests en échec** (104 total, 94 passés), tous dans `test/app_bottom_nav_test.dart` : 6 goldens (3, 4 et 5 onglets en clair/sombre) et 4 tests de mise en page (ex. ancrage/hauteur attendue 588 vs 592, hauteurTotale 150 vs 121.5 aux lignes ~380/413/469). Les tests photo, aide, fond, partage et onglets passent.
+2. **10 tests en échec** (120 total, 110 passés), tous dans `test/app_bottom_nav_test.dart` : 6 goldens (3, 4 et 5 onglets en clair/sombre) et 4 tests de mise en page (ex. ancrage/hauteur attendue 588 vs 592, hauteurTotale 150 vs 121.5 aux lignes ~380/413/469). Les tests photo, aide, fond, partage, onglets, route/repères et formulaire de repère passent.
 3. **Lien partage côté client suppose consultation publique web, serveur l’exige authentifié** : l’aide et la page `/a/:token` évoquent un flux accessible via lien/navigateur/Messenger (`help_content.dart:1669-1688`, `shared_link_screen.dart:217-223`) mais `redeem_share_link` retourne `auth_required` si `auth.uid()` est null (`supabase/migrations/20261104_000001_limite_partage_liens.sql:120-123`) ; anciennes RPC publiques ont été révoquées (`20261104_000001...:386-393`).
 4. **`/share/open` ouvert depuis la barre shell mais sans item dédié explicite** : le shell définit 4 onglets (`Accueil/Adresses/Recherche/Favoris`) et rattache `/share/open` à l’onglet Adresses (`lib/core/app_scaffold.dart`) ; l’utilisateur peut y arriver via navigation interne mais la barre n’expose pas d’onglet dédié.
 5. **Recherche « Partagées avec moi » codée mais non exposée** : `SearchScope.sharedWithMe` et requête `address_permissions` existent (`lib/features/search/search_screen.dart:12,93-104`) mais `SegmentedButton` ne propose que Tout/Mes adresses/Publiques (`search_screen.dart:197-225`). Comportement potentiellement partiel/inaccessible.
@@ -814,11 +814,11 @@
 - **Infos notables** : `deprecated_member_use` (`supabase_client.dart:39` `anonKey`, `route_step_form_sheet.dart:163` `value`), `use_build_context_synchronously` (`address_form_screen.dart` multiples, `search_screen.dart:321`), `prefer_const_constructors/literals` (`app_scaffold.dart`, `app_theme.dart`, `app_skeleton.dart`).
 
 ### `flutter test` (exécuté)
-- **Résultat** : 104 tests, **94 passés, 10 échoués** (arrêt avec « Some tests failed »).
+- **Résultat** : 120 tests, **110 passés, 10 échoués** (arrêt avec « Some tests failed »).
 - **Échecs observés en sortie** (tous dans `test/app_bottom_nav_test.dart`) :
   - Goldens : « 3 onglets, clair », « 3 onglets, sombre », « 4 onglets, clair », « 4 onglets, sombre » et les variantes 5 onglets (6 échecs de rendu).
   - Mise en page : « la barre s'ancre en bas de l'écran du shell » (attendu 588, obtenu 592.0, ~l.380), « ancrée en bas même posée dans le slot bottomNavigationBar » (588 vs 592.0, ~l.413), « hauteurTotale inclut la zone de sécurité » (150 vs 121.5, ~l.469), plus un cas associé (4 échecs).
-- **Tests passés couvrant** : parcours photo (accordé, refus simple, refus définitif, galerie sans permission, double appui, absence de caméra, photo perdue Android — `test/photo_picker_service_test.dart`), recherche d’aide/normalisation/tokens/suggestions/contenu (`test/help_search_test.dart`), navigation aide/404/articles-catégories inconnus/routes (`test/help_navigation_test.dart`), fond/app_background, partage d’accueil (`test/welcome_share_links_test.dart`), onglets shell (`test/app_scaffold_tabs_test.dart`), barre nav (cas passants), widget placeholder (`test/widget_test.dart`).
+- **Tests passés couvrant** : parcours photo (`test/photo_picker_service_test.dart`), recherche d’aide/normalisation/tokens/suggestions/contenu (`test/help_search_test.dart`), navigation aide/404/articles-catégories inconnus/routes (`test/help_navigation_test.dart`), fond/app_background, partage d’accueil (`test/welcome_share_links_test.dart`), onglets shell (`test/app_scaffold_tabs_test.dart`), barre nav (cas passants), widget placeholder (`test/widget_test.dart`), URL OSRM multi-points et analyse des tronçons/repères (`test/route_service_test.dart`), formulaire de repère sans position, effacement de position et visibilité de la bascule (`test/landmark_via_widgets_test.dart`).
 
 ### Couverture par catégorie (factuelle)
 | Catégorie | Couverture test prouvée | Non couvert prouvé |
@@ -826,9 +826,9 @@
 | Aide et accompagnement | Recherche aide, contenu, navigation aide/routes erreurs (`help_search_test.dart`, `help_navigation_test.dart`) | UI complète centre d’aide, feedback persistance, tour onboarding, support mail réel |
 | Interface/design | Bottom nav, fonds/goldens, déterminisme/perf fond (partiel) (`app_bottom_nav_test.dart`, `app_background_test.dart`) | Thème persistance, accessibilité, animations réelles multi-écrans |
 | Compte/auth | — | Login/signup/confirm/reset/Google, gardes routeur auth |
-| Adresses/repères/étapes | Parcours photo : permission accordée/refusée, refus définitif, galerie sans permission, double appui, caméra absente, photo perdue Android (`test/photo_picker_service_test.dart`) | CRUD complet, formulaires, upload Supabase, suppression/cascades |
+| Adresses/repères/étapes | Parcours photo (`test/photo_picker_service_test.dart`) ; formulaire de repère sans position, effacement de position (`test/landmark_via_widgets_test.dart`) | CRUD complet, upload Supabase, suppression/cascades |
 | Favoris/recherche | — | Requêtes Supabase, favoris, périmètres recherche |
-| Carte/trajet | — | MapTiler, OSRM, GPS/guidage, Google Maps |
+| Carte/trajet | URL OSRM multi-points, analyse des tronçons, sélection/plafonnement des repères (`test/route_service_test.dart`) ; visibilité de la bascule (`test/landmark_via_widgets_test.dart`) | MapTiler, GPS/guidage réel, Google Maps, comparaison réseau |
 | Partage | — | RPC partage, deep links `/a/:token`, états expiré/complet/révoqué |
 | Robustesse/plateforme | — | Gestion offline réelle, intents Android, iOS/web |
 
@@ -838,6 +838,8 @@
 - La carte nécessite une clé MapTiler fournie à la compilation ; sans clé, la carte affiche un message d’indisponibilité.
 - L’itinéraire calculé dans l’app et le guidage intégré sont prévus pour la voiture uniquement (pas de mode piéton/vélo prouvé).
 - Le calcul d’itinéraire dépend d’un service externe (OSRM public) : il peut échouer ou être imprécis selon les zones.
+- Un itinéraire passant par des repères est limité à 8 repères (10 points au total) ; les repères sans position ou trop proches du départ, de la destination ou d’un autre repère sont ignorés.
+- Google Maps accepte au plus 9 points de passage : au-delà, les repères sont tronqués.
 - Les liens de partage demandent une connexion à un compte pour ouvrir l’adresse dans l’app (selon la logique serveur actuelle) ; ils peuvent expirer, être complets ou révoqués.
 - Le partage de liens et l’ouverture par lien sont configurés autour d’un site GitHub Pages précis ; le bon fonctionnement hors de ce cadre n’est pas garanti.
 - La suppression d’une adresse est définitive ; la suppression de compte n’est pas proposée.
@@ -856,5 +858,24 @@
 6. **Build/release Android** : incohérences `applicationId`/namespace/package (`android/app/build.gradle.kts:9,26`, manifest/label) et signature release utilisant debug keys (`build.gradle.kts:43-46`). *Question : quel est le package final de publication et la configuration de signature/App Links associée ?*
 7. **Notifications d’ouverture au propriétaire** : la fiabilité dépend des policies `share_link_uses/share_links/addresses/profiles` et de données historiques non entièrement modélisées ici. *Question : un propriétaire reçoit-il effectivement une notification à la connexion quand un destinataire ouvre un lien, en conditions réelles RLS ?*
 8. **Disponibilité et limites des services externes** : MapTiler (quota/clé valide en build), OSRM public (disponibilité), Google Maps installé. *Question : les clés/quotas MapTiler et la disponibilité OSRM sont-ils validés pour la démonstration/production ?*
-9. **Résultats tests en environnement cible** : 10 échecs observés localement (dont goldens et bottom nav). *Question : ces échecs sont-ils attendus dans votre environnement (polices, rendu, version Flutter) ou doivent-ils être considérés comme régressions ?*
+9. **Résultats tests en environnement cible** : 10 échecs observés localement sur 120 tests (dont goldens et bottom nav). *Question : ces échecs sont-ils attendus dans votre environnement (polices, rendu, version Flutter) ou doivent-ils être considérés comme régressions ?*
 10. **Accès lecture partagé anonyme** : l’aide suggère un parcours via page web/navigateur, mais la RPC exige un utilisateur authentifié. *Question : le parcours destinataire attendu est-il “app installée + compte obligatoire” uniquement, ou un accès web anonyme doit-il exister ?*
+
+
+### Contrainte SQL optionnelle (proposée, non exécutée)
+
+La cohérence latitude/longitude est validée côté application. Pour la garantir aussi côté base, la contrainte minimale suivante peut être ajoutée après vérification des données existantes :
+
+```sql
+alter table public.landmarks
+  add constraint landmarks_lat_lng_coherents
+  check (
+    (latitude is null and longitude is null)
+    or (
+      latitude between -90 and 90
+      and longitude between -180 and 180
+    )
+  );
+```
+
+Cette contrainte n’a pas été appliquée : aucune migration de ce type n’est exécutée dans le cadre de cette évolution.

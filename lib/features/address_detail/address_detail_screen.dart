@@ -215,10 +215,13 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
   }
 
   Future<void> _editLandmark(Landmark l) async {
+    final address = _address;
     final ok = await showLandmarkFormSheet(
       context,
       addressId: _address!.id!,
       existing: l,
+      addressPosition:
+          address == null ? null : LatLng(address.latitude, address.longitude),
     );
     if (ok == true) _loadAll();
   }
@@ -552,6 +555,7 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
               TrajetSection(
                 destination: LatLng(address.latitude, address.longitude),
                 nom: address.name,
+                addressId: address.id,
                 landmarks: _landmarks,
                 protegerCapture: _protegerCapture,
                 markerIcon: address.gpsType == GpsType.exact
@@ -582,8 +586,12 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
                       icon: const Icon(Icons.add_circle_outline),
                       tooltip: 'Ajouter un repère',
                       onPressed: () async {
-                        final ok = await showLandmarkFormSheet(context,
-                            addressId: address.id!);
+                        final ok = await showLandmarkFormSheet(
+                          context,
+                          addressId: address.id!,
+                          addressPosition:
+                              LatLng(address.latitude, address.longitude),
+                        );
                         if (ok == true) _loadAll();
                       },
                     ),

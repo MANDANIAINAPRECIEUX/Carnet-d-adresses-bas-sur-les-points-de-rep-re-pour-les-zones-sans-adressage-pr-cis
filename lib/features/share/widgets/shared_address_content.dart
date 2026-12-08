@@ -108,6 +108,7 @@ class SharedAddressContent extends StatelessWidget {
           TrajetSection(
             destination: destination,
             nom: address.name,
+            addressId: address.id,
             landmarks: landmarks,
             protegerCapture: proteger,
             markerIcon: address.gpsType == GpsType.exact

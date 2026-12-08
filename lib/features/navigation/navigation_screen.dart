@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../../core/app_haptics.dart';
 import '../../core/navigation_launcher.dart';
 import '../../core/route_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../ui/app_button.dart';
+import '../../ui/app_feedback.dart';
 import '../../ui/screen_protection.dart';
 import '../../widgets/carte_widget.dart';
 import '../../widgets/map_marker.dart';
@@ -18,10 +21,15 @@ class NavigationScreen extends StatefulWidget {
     required this.destination,
     this.nom,
     this.protegerCapture = false,
+    this.via = const [],
   });
 
   final LatLng destination;
   final String? nom;
+
+  /// Repères de passage, dans l'ordre du trajet. Sans ce paramètre, le
+  /// comportement est identique au guidage direct.
+  final List<RouteWaypoint> via;
 
   /// Vrai quand le guidage concerne une adresse privée consultée par un
   /// non-propriétaire : l'écran reste protégé même ouvert depuis un lien.
@@ -54,10 +62,15 @@ class _NavigationScreenState extends State<NavigationScreen>
   bool _suivre = true;
   String? _erreur;
   DateTime _dernierRecalcul = DateTime.fromMillisecondsSinceEpoch(0);
+  List<RouteWaypoint> _via = [];
+  int _viaTotal = 0;
+  bool _viaIndisponible = false;
 
   @override
   void initState() {
     super.initState();
+    _via = List<RouteWaypoint>.from(widget.via);
+    _viaTotal = _via.length;
     _camera.addListener(_onCameraTick);
     _demarrer();
   }
@@ -125,6 +138,8 @@ class _NavigationScreenState extends State<NavigationScreen>
       return _echec('Impossible de récupérer votre position actuelle.');
     }
 
+    _filtrerVia();
+    _viaTotal = _via.length;
     if (!await _calculer()) {
       return _echec('Aucun itinéraire trouvé. Essayez le bouton Naviguer.');
     }
@@ -140,6 +155,18 @@ class _NavigationScreenState extends State<NavigationScreen>
     ).listen(_onPosition);
   }
 
+  /// Applique la règle de sélection partagée aux repères restants : on retire
+  /// ceux déjà dépassés et ceux trop proches les uns des autres.
+  void _filtrerVia() {
+    final pos = _pos;
+    if (pos == null || _via.isEmpty) return;
+    _via = filtrerViaUtilisables(
+      candidats: _via,
+      positionUtilisateur: pos,
+      destination: widget.destination,
+    ).via;
+  }
+
   void _echec(String message) {
     if (!mounted) return;
     setState(() {
@@ -149,13 +176,36 @@ class _NavigationScreenState extends State<NavigationScreen>
   }
 
   Future<bool> _calculer() async {
-    final route = await RouteService.getRoute(_pos!, widget.destination);
+    final pos = _pos;
+    if (pos == null) return false;
+
+    RouteResult? route;
+    if (_via.isNotEmpty) {
+      route = await RouteService.getRouteVia(pos, _via, widget.destination);
+      if (route == null) {
+        route = await RouteService.getRoute(pos, widget.destination);
+        _viaIndisponible = route != null;
+      } else {
+        _viaIndisponible = false;
+      }
+    } else {
+      route = await RouteService.getRoute(pos, widget.destination);
+      _viaIndisponible = false;
+    }
+
     if (route == null || route.steps.isEmpty) return false;
     if (!mounted) return false;
+    final itineraire = route;
     setState(() {
-      _route = route;
-      _next = route.steps.length > 1 ? 1 : 0;
+      _route = itineraire;
+      _next = itineraire.steps.length > 1 ? 1 : 0;
     });
+    if (_viaIndisponible) {
+      AppSnack.warning(
+        context,
+        'Aucun itinéraire par les repères. Le trajet direct est utilisé.',
+      );
+    }
     return true;
   }
 
@@ -170,7 +220,25 @@ class _NavigationScreenState extends State<NavigationScreen>
       _next++;
     }
 
-    // Arrivée ?
+    // Repère franchi ? On avance même si un repère a été ignoré au départ.
+    final atteints = <String>[];
+    while (_via.isNotEmpty &&
+        _dist.as(LengthUnit.Meter, pos, _via.first.position) < 30) {
+      atteints.add(_via.removeAt(0).nom);
+    }
+    if (atteints.isNotEmpty) {
+      AppHaptics.lightImpact();
+      if (mounted) {
+        AppSnack.success(
+          context,
+          atteints.length == 1
+              ? 'Repère atteint : ${atteints.first}'
+              : 'Repères atteints : ${atteints.join(', ')}',
+        );
+      }
+    }
+
+    // Arrivée finale uniquement à moins de 30 m de la destination.
     if (_dist.as(LengthUnit.Meter, pos, widget.destination) < 30) {
       setState(() {
         _pos = pos;
@@ -187,10 +255,12 @@ class _NavigationScreenState extends State<NavigationScreen>
       } catch (_) {}
     }
 
-    // Hors itinéraire ? On recalcule (au plus une fois toutes les 15 s).
+    // Hors itinéraire ? On recalcule (au plus une fois toutes les 15 s) en ne
+    // conservant que les repères pas encore franchis.
     if (_ecartItineraire(pos) > 60 &&
         DateTime.now().difference(_dernierRecalcul).inSeconds > 15) {
       _dernierRecalcul = DateTime.now();
+      _filtrerVia();
       _calculer();
     }
   }
@@ -211,6 +281,11 @@ class _NavigationScreenState extends State<NavigationScreen>
       total += steps[i].distanceMeters;
     }
     return total;
+  }
+
+  RouteWaypoint? get _prochainRepere {
+    if (_arrived || _viaIndisponible || _via.isEmpty) return null;
+    return _via.first;
   }
 
   Widget _proteger(Widget ecran) => ScreenProtection(
@@ -240,7 +315,11 @@ class _NavigationScreenState extends State<NavigationScreen>
                   Text(_erreur!, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
                   AppButton.primary(
-                    onPressed: () => ouvrirNavigation(widget.destination),
+                    onPressed: () => ouvrirNavigation(
+                      widget.destination,
+                      origin: _pos,
+                      waypoints: _via.map((w) => w.position).toList(),
+                    ),
                     icon: Icons.map,
                     label: 'Ouvrir dans Google Maps',
                   ),
@@ -260,6 +339,18 @@ class _NavigationScreenState extends State<NavigationScreen>
         : route.durationSeconds * restante / route.distanceMeters;
     final minutes = (dureeRestante / 60).ceil();
     final versManoeuvre = _dist.as(LengthUnit.Meter, _pos!, step.location);
+    final prochainRepere = _prochainRepere;
+    final versRepere = prochainRepere == null
+        ? null
+        : _dist.as(LengthUnit.Meter, _pos!, prochainRepere.position);
+    final indexRepere =
+        _viaTotal == 0 ? 0 : (_viaTotal - _via.length + 1).clamp(1, _viaTotal);
+    final bandeauVisible = prochainRepere != null &&
+        versRepere != null &&
+        versRepere < 150 &&
+        (prochainRepere.photoUrl != null ||
+            (prochainRepere.description != null &&
+                prochainRepere.description!.isNotEmpty));
 
     return _proteger(
       Scaffold(
@@ -292,6 +383,17 @@ class _NavigationScreenState extends State<NavigationScreen>
                     size: 32,
                   ),
                 ),
+                for (var i = 0; i < _via.length; i++)
+                  Marker(
+                    point: _via[i].position,
+                    width: 36,
+                    height: 36,
+                    child: AppNumberedMapMarker(
+                      number: (_viaTotal - _via.length) + i + 1,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
+                  ),
                 Marker(
                   point: _pos!,
                   width: 40,
@@ -326,28 +428,49 @@ class _NavigationScreenState extends State<NavigationScreen>
                             size: 32, color: scheme.onPrimaryContainer),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: AnimatedSwitcher(
-                            duration: AppMotion.duree(
-                              context,
-                              const Duration(milliseconds: 150),
-                            ),
-                            switchInCurve: AppMotion.entree,
-                            switchOutCurve: AppMotion.sortie,
-                            child: Text(
-                              _arrived
-                                  ? 'Vous êtes arrivé'
-                                  : '${step.instruction}\ndans ${formatDistance(versManoeuvre)}',
-                              key: ValueKey(
-                                _arrived
-                                    ? 'arrive'
-                                    : '${_next}_${step.instruction}',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: AppMotion.duree(
+                                  context,
+                                  const Duration(milliseconds: 150),
+                                ),
+                                switchInCurve: AppMotion.entree,
+                                switchOutCurve: AppMotion.sortie,
+                                child: Text(
+                                  _arrived
+                                      ? 'Vous êtes arrivé'
+                                      : '${step.instruction}\ndans ${formatDistance(versManoeuvre)}',
+                                  key: ValueKey(
+                                    _arrived
+                                        ? 'arrive'
+                                        : '${_next}_${step.instruction}',
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
                               ),
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.onPrimaryContainer,
-                              ),
-                            ),
+                              if (!_arrived && prochainRepere != null) ...[
+                                const SizedBox(height: AppSpacing.xxs),
+                                Text(
+                                  'Prochain repère : ${prochainRepere.nom} '
+                                  '($indexRepere sur $_viaTotal)'
+                                  '${versRepere == null ? '' : ' • ${formatDistance(versRepere)}'}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onPrimaryContainer
+                                        .withValues(alpha: 0.82),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ],
@@ -361,30 +484,37 @@ class _NavigationScreenState extends State<NavigationScreen>
             Align(
               alignment: Alignment.bottomCenter,
               child: SafeArea(
-                child: Card(
-                  margin: const EdgeInsets.all(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _arrived
-                                ? (widget.nom ?? 'Destination atteinte')
-                                : '${formatDistance(restante)} • $minutes min',
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600),
-                          ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (bandeauVisible)
+                      _BandeauRepere(waypoint: prochainRepere),
+                    Card(
+                      margin: const EdgeInsets.all(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _arrived
+                                    ? (widget.nom ?? 'Destination atteinte')
+                                    : '${formatDistance(restante)} • $minutes min',
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            AppButton.tonal(
+                              onPressed: () => Navigator.of(context).pop(),
+                              label: _arrived ? 'Terminer' : 'Quitter',
+                              compact: true,
+                            ),
+                          ],
                         ),
-                        AppButton.tonal(
-                          onPressed: () => Navigator.of(context).pop(),
-                          label: _arrived ? 'Terminer' : 'Quitter',
-                          compact: true,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -393,7 +523,7 @@ class _NavigationScreenState extends State<NavigationScreen>
         floatingActionButton: _suivre
             ? null
             : Padding(
-                padding: const EdgeInsets.only(bottom: 80),
+                padding: EdgeInsets.only(bottom: bandeauVisible ? 164 : 80),
                 child: AppIconButton(
                   icon: Icons.my_location,
                   tooltip: 'Recentrer sur ma position',
@@ -407,6 +537,97 @@ class _NavigationScreenState extends State<NavigationScreen>
                   },
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// Bandeau discret affiché à l'approche d'un repère : photo et description
+/// courtes, sans animation continue.
+class _BandeauRepere extends StatelessWidget {
+  const _BandeauRepere({required this.waypoint});
+
+  final RouteWaypoint waypoint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: waypoint.photoUrl != null
+                    ? Image.network(
+                        waypoint.photoUrl!,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            color: scheme.surfaceContainerHighest,
+                            alignment: Alignment.center,
+                            child: const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          );
+                        },
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.photo_outlined,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      )
+                    : Container(
+                        color: scheme.surfaceContainerHighest,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.place_outlined,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Repère proche',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                  Text(
+                    waypoint.nom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (waypoint.description != null &&
+                      waypoint.description!.isNotEmpty)
+                    Text(
+                      waypoint.description!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
