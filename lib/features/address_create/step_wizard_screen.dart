@@ -119,7 +119,7 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
     try {
       final step = RouteStep(
         addressId: widget.addressId,
-        stepOrder: _steps.length + 1,
+        stepOrder: prochainNumeroEtape(_steps),
         instruction: _instructionController.text.trim(),
         distance: _distanceController.text.trim().isEmpty
             ? null
@@ -337,7 +337,7 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Étape ${_steps.length + 1}',
+                    'Étape ${prochainNumeroEtape(_steps)}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -415,7 +415,7 @@ class _StepWizardScreenState extends State<StepWizardScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.add),
-                    label: Text('Ajouter cette étape (#${_steps.length + 1})'),
+                    label: Text('Ajouter cette étape (#${prochainNumeroEtape(_steps)})'),
                   ),
                 ],
               ),

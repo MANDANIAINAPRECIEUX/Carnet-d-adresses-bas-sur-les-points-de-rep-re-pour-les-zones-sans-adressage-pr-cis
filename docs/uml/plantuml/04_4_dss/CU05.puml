@@ -1,0 +1,21 @@
+@startuml dss_CU05
+' Figure A.3 : DSS « Modifier une adresse »
+hide footbox
+actor "Propriétaire" as P
+participant ": Système" as S
+
+P -> S : demanderModification(idAdresse)
+S --> P : formulaire pré-rempli
+P -> S : modifierAdresse(nom, description, localité, position, gpsType, visibilité, photo)
+break nom vide ou position absente
+  S --> P : message d'erreur
+end
+opt nouvelle photo
+  S -> S : envoyer la nouvelle photo
+end
+S -> S : mettre à jour l'adresse
+opt photo remplacée ou retirée
+  S -> S : supprimer l'ancienne photo
+end
+S --> P : fiche mise à jour
+@enduml

@@ -1,0 +1,90 @@
+@startuml cp_CU02
+' Figure 21 : Diagramme de classes participantes « S'authentifier »
+allowmixing
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 60
+actor "Visiteur" as A_Visiteur
+actor "Google" as A_Google <<système>>
+class "AuthScreen" as AuthScreen <<(D,#E3F2FD) dialogue>> {
+  email : String
+  motDePasse : String
+  messageErreur : String
+  demanderConnexion()
+  seConnecter(email, motDePasse)
+  seConnecterAvecGoogle()
+}
+class "GoogleAuthService" as GoogleAuthService <<(D,#E3F2FD) dialogue>> {
+  webClientId : String
+  signInWithGoogle() : AuthResponse
+}
+class "AppSnack" as AppSnack <<(D,#E3F2FD) dialogue>> {
+  message : String
+  notificationOn(messenger, message)
+}
+class "_AuthScreenState" as _AuthScreenState <<(C,#FFF3E0) contrôle>> {
+  _submit()
+}
+class "_GoogleSignInButtonState" as _GoogleSignInButtonState <<(C,#FFF3E0) contrôle>> {
+  _signIn()
+}
+class "GardeNavigation" as GardeNavigation <<(C,#FFF3E0) contrôle>> {
+  computeRedirect(loggedIn, matchedLocation, uriString, demarrageAFroid, connexionUtilisateur) : String
+}
+class "NotificationsPartage" as NotificationsPartage <<(C,#FFF3E0) contrôle>> {
+  initShareOpenNotifications()
+  _notifyPendingShareOpens(userId)
+  _ownedAddressNames(userId, pending) : Map
+  _buildMessage(pending, ownedAddressNames) : String
+  _showNotification(message)
+}
+class "Utilisateur" as Utilisateur <<(E,#E8F5E9) entité>> {
+  nom : Chaîne
+  email : Chaîne
+  dateCréation : DateHeure
+}
+class "LienDePartage" as LienDePartage <<(E,#E8F5E9) entité>> {
+  jeton : Chaîne
+  statut : StatutLien
+  dateExpiration : DateHeure [0..1]
+  nombreMaxPersonnes : Entier [0..1]
+  dateCréation : DateHeure
+  dateRévocation : DateHeure [0..1]
+  /expiré : Booléen
+  /nombreUtilisations : Entier
+}
+class "UtilisationDeLien" as UtilisationDeLien <<(E,#E8F5E9) entité>> {
+  dateUtilisation : DateHeure
+}
+class "Adresse" as Adresse <<(E,#E8F5E9) entité>> {
+  nom : Chaîne
+  description : Chaîne [0..1]
+  localité : Chaîne [0..1]
+  visibilité : Visibilité
+  latitude : Réel
+  longitude : Réel
+  typeRepérage : TypeRepérage
+  urlPhoto : Chaîne [0..1]
+  dateCréation : DateHeure
+}
+A_Visiteur -- AuthScreen
+A_Google -- GoogleAuthService
+AuthScreen -- _AuthScreenState
+AuthScreen -- _GoogleSignInButtonState
+_GoogleSignInButtonState -- GoogleAuthService
+_AuthScreenState -- Utilisateur
+_GoogleSignInButtonState -- Utilisateur
+GardeNavigation -- AuthScreen
+GardeNavigation -- Utilisateur
+NotificationsPartage -- AppSnack
+NotificationsPartage -- UtilisationDeLien
+NotificationsPartage -- LienDePartage
+NotificationsPartage -- Adresse
+NotificationsPartage -- Utilisateur
+Utilisateur "1" -- "0..*" Adresse : possède
+Utilisateur "1" -- "0..*" LienDePartage : crée
+Adresse "1" -- "0..*" LienDePartage : est partagée par
+Utilisateur "1" -- "0..*" UtilisationDeLien
+LienDePartage "1" -- "0..*" UtilisationDeLien
+@enduml

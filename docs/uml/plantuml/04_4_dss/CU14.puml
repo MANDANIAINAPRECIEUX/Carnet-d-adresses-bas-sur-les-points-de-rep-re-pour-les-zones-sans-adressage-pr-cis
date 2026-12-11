@@ -1,0 +1,18 @@
+@startuml dss_CU14
+' Figure A.8 : DSS « Ouvrir la navigation dans Google Maps »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+actor "Google Maps" as GM <<système>>
+
+U -> S : naviguer()
+S -> S : préparer l'itinéraire en voiture vers l'adresse
+opt option « par les repères » active et repères positionnés
+  S -> S : ajouter au plus 9 repères comme points de passage
+end
+S -> GM : ouvrirItinéraire(destination, départ, pointsDePassage)
+break Google Maps ne peut pas être ouvert
+  S --> U : « Impossible d'ouvrir Google Maps. »
+end
+note over GM : Google Maps affiche l'itinéraire\nà l'utilisateur (hors du système)
+@enduml

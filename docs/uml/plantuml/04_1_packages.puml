@@ -1,0 +1,53 @@
+@startuml 04_1_packages
+' Figure 2 : Diagramme de packages des cas d'utilisation
+left to right direction
+skinparam actorStyle awesome
+
+actor "Utilisateur" as Uti
+actor "Propriétaire" as Pro
+actor "Destinataire" as Des
+actor "Visiteur" as Vis
+Pro -left-|> Uti
+Des -left-|> Uti
+
+rectangle "Carnet d'adresses par repères" {
+  package "Gestion du compte" as P1 {
+  }
+  package "Recherche et favoris" as P4 {
+  }
+  package "Aide et support" as P7 {
+  }
+  package "Itinéraire et guidage" as P5 {
+  }
+  package "Gestion des adresses" as P2 {
+  }
+  package "Description du chemin" as P3 {
+  }
+  package "Partage" as P6 {
+  }
+}
+
+actor "Service de messagerie e-mail" as Mail <<système>>
+actor "Google" as Goo <<système>>
+actor "Client de messagerie" as Cli <<système>>
+actor "OSRM" as Osrm <<système>>
+actor "Google Maps" as GMaps <<système>>
+
+Vis -- P1
+Uti -- P4
+Uti -- P7
+Uti -- P5
+Uti -- P2
+Pro -- P2
+Pro -- P3
+Pro -- P6
+Des -- P6
+
+P1 -- Mail
+P1 -- Goo
+P7 -- Cli
+P5 -- Osrm
+P5 -- GMaps
+
+P3 .[norank].> P2
+@enduml

@@ -1,0 +1,92 @@
+@startuml 06_modele_domaine
+' Figure 20 : Modèle du domaine
+hide circle
+hide methods
+skinparam classAttributeIconSize 0
+skinparam nodesep 60
+skinparam ranksep 70
+
+class Utilisateur {
+  nom : Chaîne
+  email : Chaîne
+  dateCréation : DateHeure
+}
+class Adresse {
+  nom : Chaîne
+  description : Chaîne [0..1]
+  localité : Chaîne [0..1]
+  visibilité : Visibilité = PRIVÉE
+  latitude : Réel
+  longitude : Réel
+  typeRepérage : TypeRepérage = EXACT
+  urlPhoto : Chaîne [0..1]
+  dateCréation : DateHeure
+}
+class Repère {
+  nom : Chaîne
+  description : Chaîne [0..1]
+  urlPhoto : Chaîne [0..1]
+  latitude : Réel [0..1]
+  longitude : Réel [0..1]
+  rang : Entier = 0
+  dateCréation : DateHeure
+}
+class Étape {
+  numéroOrdre : Entier
+  consigne : Chaîne
+  distance : Réel [0..1]
+  direction : Chaîne [0..1]
+  dateCréation : DateHeure
+}
+class LienDePartage {
+  jeton : Chaîne
+  statut : StatutLien = ACTIF
+  dateExpiration : DateHeure [0..1]
+  nombreMaxPersonnes : Entier [0..1]
+  dateCréation : DateHeure
+  dateRévocation : DateHeure [0..1]
+  /expiré : Booléen
+  /nombreUtilisations : Entier
+}
+class Favori {
+  dateAjout : DateHeure
+}
+class UtilisationDeLien {
+  dateUtilisation : DateHeure
+}
+enum Visibilité {
+  PUBLIQUE
+  PRIVÉE
+}
+enum TypeRepérage {
+  EXACT
+  POINT_D_ACCÈS
+}
+enum StatutLien {
+  ACTIF
+  EXPIRÉ
+  RÉVOQUÉ
+}
+
+Utilisateur "1 propriétaire" -- "0..* adresses" Adresse : possède >
+Adresse "1" *-- "0..* repères" Repère : comporte >
+Adresse "1" *-- "0..* étapes" Étape : comporte >
+Étape "0..*" -- "0..1" Repère : s'appuie sur >
+Utilisateur "0..*" -- "0..* favoris" Adresse : met en favori >
+(Utilisateur, Adresse) .. Favori
+Utilisateur "1 créateur" -- "0..* liensCréés" LienDePartage : crée >
+Adresse "1" *-- "0..* liens" LienDePartage : est partagée par >
+Utilisateur "0..* destinataires" -- "0..* liensUtilisés" LienDePartage : utilise >
+(Utilisateur, LienDePartage) .. UtilisationDeLien
+
+note bottom of LienDePartage
+  /expiré = dateExpiration renseignée
+  et dateExpiration <= date courante (RG37)
+  /nombreUtilisations = nombre
+  d'UtilisationDeLien du lien
+end note
+note bottom of Étape
+  {le repère appartient
+  à la même adresse} (RG25)
+end note
+@enduml

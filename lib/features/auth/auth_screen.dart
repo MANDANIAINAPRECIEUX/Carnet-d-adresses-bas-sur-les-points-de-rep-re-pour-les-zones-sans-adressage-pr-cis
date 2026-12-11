@@ -42,19 +42,17 @@ class _AuthScreenState extends State<AuthScreen> {
           email: email,
           password: _passwordController.text.trim(),
           // Le nom est conservé dans les métadonnées du compte ; le profil
-          // est ensuite créé/complété par ensureProfile().
+          // est créé par le déclencheur on_auth_user_created (RG5).
           data: {'name': _nameController.text.trim()},
         );
 
         // Si « Confirm email » est activé côté Supabase, signUp() ne crée
         // pas encore de session : il faut d'abord valider le code reçu
         // par email avant de pouvoir se connecter.
+        // Confirmation désactivée : la session existe déjà et go_router
+        // redirige seul. Le profil a été créé par le déclencheur.
         if (res.session == null) {
           if (mounted) context.push('/confirm-email', extra: email);
-        } else {
-          // Confirmation désactivée : la session existe déjà, on peut créer
-          // le profil tout de suite.
-          await ensureProfile();
         }
       } else {
         await supabase.auth.signInWithPassword(

@@ -1,0 +1,16 @@
+@startuml dss_CU20
+' Figure A.12 : DSS « Contacter le support »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+actor "Client de messagerie" as C <<système>>
+
+U -> S : contacterSupport(objet)
+S -> S : préparer le courriel (objet, version, système de l'appareil)
+S -> C : ouvrirCourriel(destinataire, objet, corps)
+break aucun client de messagerie
+  S -> S : copier l'adresse du support dans le presse-papiers
+  S --> U : « Aucune messagerie trouvée. Adresse copiée : … »
+end
+note over C : l'utilisateur complète et envoie\nle courriel depuis le client de messagerie\n(hors du système)
+@enduml

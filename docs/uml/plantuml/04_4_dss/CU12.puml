@@ -1,0 +1,37 @@
+@startuml dss_CU12
+' Figure 16 : DSS « Calculer un itinéraire »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+actor "OSRM" as O <<système>>
+
+U -> S : calculerItinéraire()
+S -> S : vérifier la localisation et obtenir la position
+break GPS désactivé ou autorisation refusée
+  S --> U : message d'erreur
+end
+alt option « par les repères » active et repères positionnés
+  S -> S : sélectionner les repères utilisables (RG30)
+  par
+    S -> O : demanderItinéraire(position, destination)
+    O --> S : itinéraire direct
+  else
+    S -> O : demanderItinéraire(position, repères, destination)
+    O --> S : itinéraire par les repères
+  end
+  opt aucun itinéraire par les repères
+    S --> U : avertissement « trajet direct affiché »
+  end
+else option inactive
+  S -> O : demanderItinéraire(position, destination)
+  O --> S : itinéraire direct
+end
+break aucun itinéraire, erreur ou délai de 15 s dépassé
+  S --> U : « Aucun itinéraire trouvé. Utilisez le bouton Naviguer. »
+end
+S --> U : tracé, distance et durée sur la carte
+opt nouvel appui sur « Itinéraire »
+  U -> S : calculerItinéraire()
+  S --> U : itinéraire masqué
+end
+@enduml

@@ -1,0 +1,46 @@
+@startuml 07_architecture
+' Schéma d'architecture : client Flutter riche + Backend-as-a-Service Supabase
+skinparam componentStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+left to right direction
+
+node "Smartphone Android" as tel {
+  package "Application Flutter (lib/)" {
+    component "Présentation\n(dialogues)\nfeatures/*/…Screen, …Sheet\nui/, widgets/" as pres
+    component "Logique applicative\n(contrôles)\n_…State, core/*.dart,\nservices/" as ctrl
+    component "Modèles\n(entités)\nmodels/*.dart" as mod
+    component "Stockage local\nSharedPreferences" as prefs
+  }
+  component "GPS, caméra\n(capteurs)" as capt
+}
+
+cloud "Supabase Cloud" as sb {
+  component "Auth (GoTrue)\nJWT, OTP, Google" as auth
+  component "API REST (PostgREST)\net RPC" as rest
+  component "Realtime" as rt
+  component "Storage\nbucket « photos »" as sto
+  database "PostgreSQL\ntables, RLS,\nfonctions PL/pgSQL,\ndéclencheur" as pg
+}
+
+cloud "Services externes" as ext {
+  component "OSRM\n(itinéraires)" as osrm
+  component "MapTiler\n(tuiles de carte)" as mt
+  component "Google\n(identité, Maps)" as goo
+}
+
+pres --> ctrl
+ctrl --> mod
+ctrl --> prefs
+ctrl --> capt
+ctrl --> auth : HTTPS
+ctrl --> rest : HTTPS (REST, RPC)
+ctrl --> rt : WSS
+ctrl --> sto : HTTPS
+rest --> pg
+rt --> pg
+auth --> pg : déclencheur\non_auth_user_created
+ctrl --> osrm : HTTPS
+pres --> mt : HTTPS (tuiles)
+ctrl --> goo : HTTPS
+@enduml

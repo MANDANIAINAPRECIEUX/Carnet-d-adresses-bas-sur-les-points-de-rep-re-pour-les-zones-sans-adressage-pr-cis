@@ -1,0 +1,34 @@
+@startuml dss_CU13
+' Figure 17 : DSS « Suivre le guidage »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+actor "OSRM" as O <<système>>
+
+U -> S : lancerGuidage()
+S -> S : vérifier la localisation et obtenir la position (20 s au plus)
+break GPS désactivé, autorisation refusée ou position indisponible
+  S --> U : message d'erreur
+end
+ref over U, S, O : Calculer un itinéraire (CU12)
+break aucun itinéraire
+  S --> U : « Aucun itinéraire trouvé. Essayez le bouton Naviguer. »
+end
+S --> U : carte centrée, prochaine manœuvre, distance restante
+loop l'utilisateur est à plus de 30 m de l'adresse
+  U -> S : seDéplacer(position)
+  opt manœuvre à moins de 25 m
+    S --> U : manœuvre suivante
+  end
+  opt repère à moins de 30 m
+    S --> U : « Repère atteint : <nom> »
+  end
+  opt écart de plus de 60 m et dernier recalcul il y a plus de 15 s
+    ref over U, S, O : Calculer un itinéraire (CU12), repères non atteints seulement
+  end
+  break l'utilisateur quitte le guidage
+    S --> U : retour à la fiche
+  end
+end
+S --> U : annonce de l'arrivée
+@enduml

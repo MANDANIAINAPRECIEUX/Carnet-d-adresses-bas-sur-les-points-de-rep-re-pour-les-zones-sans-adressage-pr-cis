@@ -1,0 +1,25 @@
+@startuml dss_CU17
+' Figure 19 : DSS « Ouvrir un lien partagé »
+hide footbox
+actor "Destinataire" as D
+participant ": Système" as S
+
+D -> S : ouvrirLien(jeton)
+opt aucune session ouverte
+  S -> S : mémoriser le lien
+  ref over D, S : S'authentifier (CU02)
+end
+S -> S : vérifier le lien sous verrou
+break lien inconnu, révoqué, expiré ou complet
+  S --> D : message correspondant
+end
+alt première ouverture par une personne autre que le propriétaire
+  S -> S : enregistrer l'utilisation (une place consommée)
+else lien déjà utilisé par cette personne, ou propriétaire
+  S -> S : aucune place consommée
+end
+S --> D : adresse en lecture seule (repères, étapes, délai avant expiration)
+opt le lien expire pendant la consultation
+  S --> D : « Ce lien a expiré »
+end
+@enduml

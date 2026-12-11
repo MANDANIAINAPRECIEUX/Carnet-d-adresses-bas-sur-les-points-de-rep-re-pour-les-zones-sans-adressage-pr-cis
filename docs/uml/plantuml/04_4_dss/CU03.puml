@@ -1,0 +1,31 @@
+@startuml dss_CU03
+' Figure A.2 : DSS « Réinitialiser son mot de passe »
+hide footbox
+actor "Visiteur" as V
+participant ": Système" as S
+actor "Service de messagerie e-mail" as M <<système>>
+
+V -> S : demanderRéinitialisation()
+S --> V : demande de l'adresse électronique
+V -> S : envoyerCodeRéinitialisation(email)
+break adresse vide
+  S --> V : retour à l'écran de connexion
+end
+S -> M : envoyerCode(email)
+S --> V : « Si ce compte existe, un code a été envoyé » et écran du code
+alt saisie du code
+  V -> S : vérifierCode(code)
+  break code invalide ou expiré
+    S --> V : « Code invalide ou expiré. Utilise le dernier code reçu. »
+  end
+else ouverture du lien reçu par e-mail
+  V -> S : ouvrirLienRéinitialisation()
+end
+S --> V : écran du nouveau mot de passe
+V -> S : changerMotDePasse(nouveauMotDePasse, confirmation)
+break moins de 6 caractères ou confirmation différente
+  S --> V : message d'erreur sous le champ
+end
+S -> S : enregistrer le nouveau mot de passe
+S --> V : « Mot de passe mis à jour. » et page d'accueil
+@enduml

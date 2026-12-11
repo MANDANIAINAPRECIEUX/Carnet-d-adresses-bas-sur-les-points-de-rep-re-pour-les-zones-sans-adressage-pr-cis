@@ -1,0 +1,33 @@
+@startuml dss_CU01
+' Figure A.1 : DSS « Créer un compte »
+hide footbox
+actor "Visiteur" as V
+participant ": Système" as S
+actor "Service de messagerie e-mail" as M <<système>>
+
+V -> S : demanderCréationCompte()
+S --> V : formulaire d'inscription
+V -> S : créerCompte(nom, email, motDePasse)
+break champ vide, e-mail mal formé ou mot de passe de moins de 6 caractères
+  S --> V : message d'erreur sous le champ
+end
+S -> S : créer le compte et son profil
+break e-mail déjà utilisé ou serveur injoignable
+  S --> V : message d'erreur
+end
+alt confirmation par e-mail activée
+  S -> M : envoyerCode(email)
+  S --> V : écran de saisie du code
+  loop le visiteur demande un nouveau code
+    V -> S : renvoyerCode()
+    S -> M : envoyerCode(email)
+    S --> V : « Nouveau code envoyé. »
+  end
+  V -> S : confirmerCompte(code)
+  break code invalide ou expiré
+    S --> V : message d'erreur
+  end
+end
+S -> S : ouvrirSession()
+S --> V : page d'accueil
+@enduml

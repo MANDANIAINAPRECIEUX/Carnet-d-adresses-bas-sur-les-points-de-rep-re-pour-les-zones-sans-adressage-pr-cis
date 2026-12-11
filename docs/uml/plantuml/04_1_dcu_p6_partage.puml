@@ -1,0 +1,18 @@
+@startuml 04_1_dcu_p6_partage
+' Figure 9 : DCU du package « Partage »
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+actor "Propriétaire" as Pro
+actor "Destinataire" as Des
+rectangle "Partage" {
+  usecase "CU15 Créer un lien de partage" as CU15
+  usecase "CU16 Gérer ses liens de partage" as CU16
+  usecase "CU17 Ouvrir un lien partagé" as CU17
+  usecase "CU18 Consulter les adresses\npartagées avec soi" as CU18
+}
+Pro -- CU15 : <<primaire>>
+Pro -- CU16 : <<primaire>>
+Des -- CU17 : <<primaire>>
+Des -- CU18 : <<primaire>>
+@enduml

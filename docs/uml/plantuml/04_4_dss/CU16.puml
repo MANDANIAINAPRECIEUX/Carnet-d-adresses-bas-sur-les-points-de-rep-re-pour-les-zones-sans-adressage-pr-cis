@@ -1,0 +1,31 @@
+@startuml dss_CU16
+' Figure A.9 : DSS « Gérer ses liens de partage »
+hide footbox
+actor "Propriétaire" as P
+participant ": Système" as S
+
+P -> S : ouvrirPanneauPartage(idAdresse)
+break chargement impossible
+  S --> P : « Impossible de charger les liens. »
+end
+S --> P : liens (état, expiration, « x sur y personnes »)
+alt révocation
+  P -> S : révoquerLien(idLien)
+  S --> P : demande de confirmation
+  P -> S : confirmerRévocation(réponse)
+  break réponse = annuler
+    S --> P : lien inchangé
+  end
+  S -> S : révoquer le lien (créateur seulement)
+  break lien introuvable ou erreur
+    S --> P : « Révocation impossible. Réessayez. »
+  end
+  S --> P : « Lien révoqué. » et liste mise à jour
+else renvoi d'un lien
+  P -> S : renvoyerLien(idLien)
+  S --> P : menu de partage du téléphone avec le lien
+else consultation de l'historique
+  P -> S : consulterHistorique(idLien)
+  S --> P : personnes ayant ouvert le lien, avec la date
+end
+@enduml

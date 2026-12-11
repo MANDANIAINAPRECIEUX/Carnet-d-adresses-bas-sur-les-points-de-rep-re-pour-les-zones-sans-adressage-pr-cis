@@ -1,0 +1,20 @@
+@startuml 04_1_dcu_p5_itineraire
+' Figure 8 : DCU du package « Itinéraire et guidage »
+left to right direction
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+actor "Utilisateur" as Uti
+actor "OSRM" as Osrm <<système>>
+actor "Google Maps" as GMaps <<système>>
+rectangle "Itinéraire et guidage" {
+  usecase "CU12 Calculer un itinéraire" as CU12
+  usecase "CU13 Suivre le guidage" as CU13
+  usecase "CU14 Ouvrir la navigation\ndans Google Maps" as CU14
+}
+Uti -- CU12 : <<primaire>>
+Uti -- CU13 : <<primaire>>
+Uti -- CU14 : <<primaire>>
+CU12 -- Osrm : <<secondaire>>
+CU14 -- GMaps : <<secondaire>>
+CU13 .[norank].> CU12 : <<include>>
+@enduml

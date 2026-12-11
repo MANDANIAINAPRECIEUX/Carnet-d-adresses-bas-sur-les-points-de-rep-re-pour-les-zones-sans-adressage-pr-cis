@@ -1,0 +1,6 @@
+# Modèle à copier en android/key.properties (ignoré par Git), puis à compléter.
+# Ne jamais committer key.properties ni le fichier .jks.
+storePassword=MOT_DE_PASSE_DU_MAGASIN
+keyPassword=MOT_DE_PASSE_DE_LA_CLE
+keyAlias=upload
+storeFile=/chemin/absolu/vers/upload-keystore.jks

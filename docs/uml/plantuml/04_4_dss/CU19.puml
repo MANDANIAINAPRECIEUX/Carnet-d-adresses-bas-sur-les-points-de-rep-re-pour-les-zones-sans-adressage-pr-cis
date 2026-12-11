@@ -1,0 +1,34 @@
+@startuml dss_CU19
+' Figure A.11 : DSS « Consulter l'aide »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+
+alt depuis le menu ou l'accueil
+  U -> S : ouvrirAide()
+  S --> U : recherche et 10 catégories
+  alt recherche
+    U -> S : rechercherArticles(motsClés)
+    alt articles trouvés
+      S --> U : articles, mots surlignés
+    else aucun article
+      S --> U : message et suggestions
+    end
+  else catégorie
+    U -> S : ouvrirCatégorie(catégorie)
+    S --> U : articles de la catégorie
+  end
+else aide contextuelle d'un écran
+  U -> S : ouvrirAideContextuelle(écran)
+  S --> U : articles liés à l'écran
+end
+U -> S : ouvrirArticle(idArticle)
+break article inconnu
+  S --> U : page « introuvable »
+end
+S --> U : résumé, étapes, astuces, articles liés
+opt avis sur l'article
+  U -> S : donnerAvis(utile)
+  S --> U : avis enregistré sur l'appareil
+end
+@enduml

@@ -2,7 +2,7 @@ import 'supabase_client.dart';
 
 /// Accès aux lignes de la table "favorites" de l'utilisateur connecté.
 ///
-/// RG13 : un favori n'est pas un droit d'accès. Ces fonctions ne contrôlent
+/// RG26 : un favori n'est pas un droit d'accès. Ces fonctions ne contrôlent
 /// jamais si l'utilisateur a le droit de voir l'adresse : c'est la RLS sur
 /// "addresses" qui filtre, au moment de la lecture, ce qui est réellement
 /// visible. Une adresse retirée des droits disparaît donc d'elle-même des

@@ -1,0 +1,21 @@
+@startuml dss_CU15
+' Figure 18 : DSS « Créer un lien de partage »
+hide footbox
+actor "Propriétaire" as P
+participant ": Système" as S
+
+P -> S : demanderPartage(idAdresse)
+S --> P : panneau de partage (durée 7 jours, 1 personne, liens existants)
+P -> S : créerLien(durée, nombrePersonnes)
+S -> S : vérifier propriétaire, durée et nombre de personnes
+break durée invalide, nombre invalide, adresse introuvable ou session expirée
+  S --> P : message d'erreur correspondant
+end
+S -> S : calculer l'expiration et enregistrer le lien actif avec son jeton
+S --> P : liste des liens mise à jour
+S --> P : menu de partage du téléphone (message et lien)
+opt le propriétaire envoie le message
+  P -> S : choisirApplication(application)
+  S --> P : message transmis à l'application choisie
+end
+@enduml

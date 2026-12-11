@@ -33,10 +33,10 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
         );
       } else {
         // Android : connexion native, sans navigateur.
+        // À la première connexion, le profil est créé par le déclencheur
+        // on_auth_user_created (RG5). go_router redirige ensuite via
+        // onAuthStateChange.
         await signInWithGoogle();
-        // Crée le profil s'il n'existe pas encore (comme pour l'inscription
-        // par email). go_router redirige ensuite via onAuthStateChange.
-        await ensureProfile();
       }
     } on GoogleSignInException catch (e) {
       // L'utilisateur a annulé ou Google a refusé : on log seulement.

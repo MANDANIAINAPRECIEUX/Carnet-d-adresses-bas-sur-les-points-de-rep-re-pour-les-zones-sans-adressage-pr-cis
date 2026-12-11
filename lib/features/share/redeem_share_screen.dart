@@ -11,7 +11,7 @@ import 'widgets/shared_address_content.dart';
 /// Écran où un destinataire colle un code/lien de partage reçu.
 /// Toute la vérification (existence, expiration, révocation, limite) se fait
 /// côté serveur via la fonction SQL redeem_share_link — jamais fait confiance
-/// au client (RG20, RG21, RG22).
+/// au client (RG37, RG38, RG39).
 class RedeemShareScreen extends StatefulWidget {
   const RedeemShareScreen({super.key});
 

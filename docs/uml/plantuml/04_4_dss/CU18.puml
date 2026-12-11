@@ -1,0 +1,24 @@
+@startuml dss_CU18
+' Figure A.10 : DSS « Consulter les adresses partagées avec soi »
+hide footbox
+actor "Destinataire" as D
+participant ": Système" as S
+
+D -> S : ouvrirPartagéesAvecMoi()
+break chargement impossible
+  S --> D : message d'erreur
+end
+alt adresses partagées valides
+  S --> D : liste (nom, localité, photo, auteur du partage, expiration)
+else aucune adresse
+  S --> D : écran vide explicatif
+end
+opt dépliage d'une adresse
+  D -> S : déplierAdresse(jeton)
+  S --> D : repères et étapes
+end
+opt choix de « Voir »
+  D -> S : voirAdresse(jeton)
+  S --> D : adresse en lecture seule, sans place consommée
+end
+@enduml

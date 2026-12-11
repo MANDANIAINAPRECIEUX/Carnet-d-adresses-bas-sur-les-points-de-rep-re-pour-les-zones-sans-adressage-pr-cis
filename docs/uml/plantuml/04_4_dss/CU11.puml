@@ -1,0 +1,30 @@
+@startuml dss_CU11
+' Figure A.7 : DSS « Gérer ses favoris »
+hide footbox
+actor "Utilisateur" as U
+participant ": Système" as S
+
+alt ajout ou retrait depuis une adresse
+  U -> S : basculerFavori(idAdresse)
+  S --> U : étoile mise à jour immédiatement
+  S -> S : enregistrer ou supprimer le favori
+  break échec, ou adresse ni propre ni publique
+    S --> U : étoile rétablie et message d'erreur
+  end
+else consultation de la liste
+  U -> S : ouvrirFavoris()
+  alt favoris existants
+    S --> U : adresses favorites, de la plus récente à la plus ancienne
+  else aucun favori
+    S --> U : écran vide explicatif
+  end
+  opt retrait depuis la liste
+    U -> S : retirerFavori(idAdresse)
+    S --> U : adresse retirée, bouton « Annuler »
+    opt l'utilisateur annule
+      U -> S : annulerRetrait(idAdresse)
+      S --> U : favori rétabli
+    end
+  end
+end
+@enduml

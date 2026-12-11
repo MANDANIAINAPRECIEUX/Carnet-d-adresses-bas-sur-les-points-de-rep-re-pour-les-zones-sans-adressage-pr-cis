@@ -6,7 +6,7 @@ import 'supabase_client.dart';
 
 /// Adresses reçues par lien de partage et encore valides.
 ///
-/// RG20-RG21 : aucune décision de validité n'est prise côté client. C'est la
+/// RG37, RG41 : aucune décision de validité n'est prise côté client. C'est la
 /// fonction SQL `get_my_shared_addresses` qui écarte les liens expirés ou
 /// révoqués ; l'application n'affiche que ce que le serveur renvoie, et la
 /// liste est recalculée à chaque appel.

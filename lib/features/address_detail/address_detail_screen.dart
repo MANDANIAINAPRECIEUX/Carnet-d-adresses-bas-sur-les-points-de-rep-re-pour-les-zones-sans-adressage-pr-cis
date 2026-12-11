@@ -276,7 +276,7 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
       context,
       addressId: _address!.id!,
       landmarks: _landmarks,
-      nextStepOrder: _steps.length + 1,
+      nextStepOrder: prochainNumeroEtape(_steps),
       existing: s,
     );
     if (ok == true) _loadAll();
@@ -659,7 +659,7 @@ class _AddressDetailScreenState extends State<AddressDetailScreen> {
                           context,
                           addressId: address.id!,
                           landmarks: _landmarks,
-                          nextStepOrder: _steps.length + 1,
+                          nextStepOrder: prochainNumeroEtape(_steps),
                         );
                         if (ok == true) _loadAll();
                       },

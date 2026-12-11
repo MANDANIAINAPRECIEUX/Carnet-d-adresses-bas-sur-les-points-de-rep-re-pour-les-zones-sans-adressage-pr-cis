@@ -1,0 +1,63 @@
+@startuml cp_CU12
+' Figure 25 : Diagramme de classes participantes « Calculer un itinéraire »
+allowmixing
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 60
+actor "Utilisateur" as A_Utilisateur
+actor "OSRM" as A_OSRM <<système>>
+class "TrajetBoutons" as TrajetBoutons <<(D,#E3F2FD) dialogue>> {
+  destination : LatLng
+  repères : List<Landmark>
+  viaActif : bool
+  itinéraireAffiché : RouteResult
+  calculerItinéraire()
+  basculerVia(valeur)
+}
+class "RouteService" as RouteService <<(D,#E3F2FD) dialogue>> {
+  maxVia : int = 8
+  getRoute(from, to) : RouteResult
+  getRouteVia(from, via, to) : RouteResult
+  construireUrlOsrmVia(from, via, to) : Uri
+  analyserReponseOsrm(body, via) : RouteResult
+}
+class "_TrajetBoutonsState" as _TrajetBoutonsState <<(C,#FFF3E0) contrôle>> {
+  _positionActuelle() : LatLng
+  _calculerItineraire()
+  _calculerDepuis(from)
+  _basculerVia(value)
+  _choisirRoute(route)
+}
+class "SelectionReperes" as SelectionReperes <<(C,#FFF3E0) contrôle>> {
+  selectionnerRepereVia(landmarks, positionUtilisateur, destination, maxVia) : RepereViaSelection
+  filtrerViaUtilisables(candidats, positionUtilisateur, destination, maxVia, seuilProximite) : ViaFiltree
+}
+class "Adresse" as Adresse <<(E,#E8F5E9) entité>> {
+  nom : Chaîne
+  description : Chaîne [0..1]
+  localité : Chaîne [0..1]
+  visibilité : Visibilité
+  latitude : Réel
+  longitude : Réel
+  typeRepérage : TypeRepérage
+  urlPhoto : Chaîne [0..1]
+  dateCréation : DateHeure
+}
+class "Repère" as Repère <<(E,#E8F5E9) entité>> {
+  nom : Chaîne
+  description : Chaîne [0..1]
+  urlPhoto : Chaîne [0..1]
+  latitude : Réel [0..1]
+  longitude : Réel [0..1]
+  rang : Entier
+}
+A_Utilisateur -- TrajetBoutons
+A_OSRM -- RouteService
+TrajetBoutons -- _TrajetBoutonsState
+_TrajetBoutonsState -- SelectionReperes
+_TrajetBoutonsState -- RouteService
+_TrajetBoutonsState -- Adresse
+SelectionReperes -- Repère
+Adresse "1" -- "0..*" Repère : comporte
+@enduml
